@@ -3,36 +3,45 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Pizza Party &bull; KidZone Arcade</title>
-  <link rel="icon" type="image/svg+xml" href="../../assets/card-pizza.svg" />
-  <link rel="stylesheet" href="styles.css" />
+  <title>Cat's Pizza Adventure &bull; KidZone Arcade</title>
+  <link rel="icon" type="image/svg+xml" href="../../assets/icon-pizza.svg" />
+  <link rel="stylesheet" href="styles.css?v=5" />
 </head>
 <body>
   <div class="app">
     <header class="topbar">
-      <a class="back-link" href="../../index.html" aria-label="Back to Arcade">🏠 Arcade</a>
-      <h1><span id="stageBadge" aria-hidden="true">🫓</span> Pizza Party</h1>
+      <a id="homeLink" class="back-link" href="../../index.html" aria-label="Back to Arcade">🏠 Arcade</a>
+      <button id="mapBackBtn" class="back-link hidden" type="button" aria-label="Back to Map">🗺️ Map</button>
+      <div class="star-pill" aria-label="Golden Stars">⭐ <span id="starCount">0</span></div>
       <div class="top-actions">
         <button id="musicBtn" class="icon-btn" type="button" aria-label="Toggle Music">🎶</button>
         <button id="soundBtn" class="icon-btn" type="button" aria-label="Toggle Sound">🔊</button>
-        <button id="restartBtn" class="icon-btn" type="button" aria-label="Restart Pizza">🔄</button>
+        <button id="restartBtn" class="icon-btn hidden" type="button" aria-label="Restart Level">🔄</button>
       </div>
     </header>
 
-    <div class="game-shell">
-      <div class="status-col">
-        <nav class="steps-bar" aria-label="Pizza stages">
-          <span class="step-dot active" data-step="0" aria-label="Dough">🫓</span>
-          <span class="step-dot" data-step="1" aria-label="Sauce">🍅</span>
-          <span class="step-dot" data-step="2" aria-label="Toppings">🍄</span>
-          <span class="step-dot" data-step="3" aria-label="Cheese">🧀</span>
-          <span class="step-dot" data-step="4" aria-label="Bake">🔥</span>
-          <span class="step-dot" data-step="5" aria-label="Enjoy">🎉</span>
-        </nav>
-
-        <div class="progress-wrap" aria-hidden="true">
-          <div id="progressFill" class="progress-fill"></div>
+    <!-- Neighborhood Adventure Map Screen -->
+    <section id="mapScreen" class="map-screen" aria-label="Neighborhood map">
+      <div class="cat-wardrobe">
+        <div id="catPreview" class="cat-preview" aria-label="Cat Chef"></div>
+        <div class="wardrobe-controls">
+          <div id="hatRow" class="swatch-row" aria-label="Cat hats"></div>
+          <div id="furRow" class="swatch-row" aria-label="Cat fur colors"></div>
         </div>
+      </div>
+
+      <div id="neighborhoodList" class="neighborhood-list"></div>
+    </section>
+
+    <!-- Tactile Cooking & Boss Play Screen -->
+    <section id="playScreen" class="play-screen hidden" aria-label="Pizza kitchen">
+      <div class="order-bar">
+        <div id="customerAvatar" class="customer-avatar" aria-hidden="true"></div>
+        <div id="orderBubble" class="order-bubble" aria-label="Customer order"></div>
+      </div>
+
+      <div class="progress-wrap" aria-hidden="true">
+        <div id="progressFill" class="progress-fill"></div>
       </div>
 
       <main class="stage">
@@ -41,12 +50,13 @@
       </main>
 
       <section id="tray" class="tray" aria-label="Ingredients and actions"></section>
-    </div>
+    </section>
   </div>
 
-  <script src="engine/state.js"></script>
-  <script src="engine/audio.js"></script>
-  <script src="engine/renderer.js"></script>
-  <script src="engine/pizzaEngine.js"></script>
+  <script src="engine/campaign.js?v=5"></script>
+  <script src="engine/state.js?v=5"></script>
+  <script src="engine/audio.js?v=5"></script>
+  <script src="engine/renderer.js?v=5"></script>
+  <script src="engine/pizzaEngine.js?v=5"></script>
 </body>
 </html>
