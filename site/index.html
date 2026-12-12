@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>KidZone Arcade</title>
-  <link rel="icon" type="image/svg+xml" href="assets/icon-tetris.svg" />
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="icon" type="image/svg+xml" href="assets/icon-tetris.svg?b=__BUILD_ID__" />
+  <link rel="stylesheet" href="styles.css?b=__BUILD_ID__" />
 </head>
 <body>
   <div class="shell">
@@ -33,19 +33,28 @@
       <div class="game-grid">
         <a class="game-tile" href="games/tetris/index.html">
           <span class="tile-icon">
-            <img src="assets/icon-tetris.svg" alt="Sunny Tetris" width="160" height="160" />
+            <img src="assets/icon-tetris.svg?b=__BUILD_ID__" alt="Sunny Tetris" width="160" height="160" />
           </span>
           <span class="tile-name">Sunny Tetris</span>
         </a>
 
         <a class="game-tile" href="games/pizza-maker/index.html">
           <span class="tile-icon">
-            <img src="assets/icon-pizza.svg" alt="Pizza Party" width="160" height="160" />
+            <img src="assets/icon-pizza.svg?b=__BUILD_ID__" alt="Cat's Pizza Adventure" width="160" height="160" />
           </span>
-          <span class="tile-name">Pizza Party</span>
+          <span class="tile-name">Pizza Adventure</span>
         </a>
       </div>
     </main>
+
+    <footer class="build-footer">Build __BUILD_ID__</footer>
   </div>
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function (rs) {
+        rs.forEach(function (r) { r.unregister(); });
+      });
+    }
+  </script>
 </body>
 </html>

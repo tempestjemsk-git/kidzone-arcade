@@ -457,3 +457,12 @@ html, body {
     animation: none;
   }
 }
+
+.build-tag {
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #9a3412;
+  opacity: 0.65;
+  padding-top: 0.25rem;
+}

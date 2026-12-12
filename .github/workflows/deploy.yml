@@ -12,6 +12,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Stamp build version and generate version.json
+        run: |
+          BUILD_ID="${GITHUB_SHA::7}"
+          DEPLOYED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo "Stamping build ${BUILD_ID} (${DEPLOYED_AT})"
+
+          find site -type f -name '*.html' -exec sed -i "s/__BUILD_ID__/${BUILD_ID}/g" {} +
+
+          cat > site/version.json <<EOF
+          {
+            "commit": "${GITHUB_SHA}",
+            "build": "${BUILD_ID}",
+            "deployedAt": "${DEPLOYED_AT}"
+          }
+          EOF
+
       - name: Configure SSH key
         run: |
           mkdir -p ~/.ssh
@@ -19,13 +35,23 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -H 162.33.177.142 >> ~/.ssh/known_hosts
 
-      - name: Deploy to VPS with Docker Compose
+      - name: Deploy atomically to VPS with Docker Compose
         run: |
           tar -czf - docker-compose.yml nginx.conf site | \
             ssh -i ~/.ssh/deploy_key deploy@162.33.177.142 \
-            "mkdir -p /opt/mygames/site && rm -rf /opt/mygames/site/* && tar -xzf - -C /opt/mygames && cd /opt/mygames && docker compose up -d --force-recreate --remove-orphans"
+            "rm -rf /opt/mygames/site_new && mkdir -p /opt/mygames/site /opt/mygames/site_new && \
+             tar -xzf - -C /opt/mygames/site_new && \
+             cp /opt/mygames/site_new/docker-compose.yml /opt/mygames/docker-compose.yml && \
+             cp /opt/mygames/site_new/nginx.conf /opt/mygames/nginx.conf && \
+             rm -rf /opt/mygames/site/* && \
+             cp -a /opt/mygames/site_new/site/. /opt/mygames/site/ && \
+             rm -rf /opt/mygames/site_new && \
+             cd /opt/mygames && docker compose up -d --force-recreate --remove-orphans"
 
-      - name: Verify server health
+      - name: Verify live version and health
         run: |
           ssh -i ~/.ssh/deploy_key deploy@162.33.177.142 \
-            "cd /opt/mygames && docker compose ps && curl -fsS http://127.0.0.1/health && curl -fsSI http://127.0.0.1/ | head -n 1"
+            "cd /opt/mygames && docker compose ps && \
+             curl -fsS http://127.0.0.1/health && \
+             curl -fsS http://127.0.0.1/version.json | grep -q '${GITHUB_SHA}' && \
+             echo 'Verified live version matches ${GITHUB_SHA}'"

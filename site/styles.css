@@ -180,3 +180,13 @@ a:focus-visible {
     transition: none;
   }
 }
+
+.build-footer {
+  margin-top: auto;
+  padding-top: 1.5rem;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--muted);
+  opacity: 0.7;
+}

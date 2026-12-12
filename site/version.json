@@ -1,0 +1,5 @@
+{
+  "commit": "local-dev",
+  "build": "dev",
+  "deployedAt": "local"
+}
