@@ -18,3 +18,4 @@ id_ed25519*
 npm-debug.log*
 dist/
 node_modules/
+reference/

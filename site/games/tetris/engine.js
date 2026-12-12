@@ -271,12 +271,33 @@
 
   function drawNext() {
     nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
-    const size = 14;
-    const offsetX = Math.floor((4 - next.matrix[0].length) / 2);
-    const offsetY = Math.floor((4 - next.matrix.length) / 2);
-    next.matrix.forEach((row, y) => {
+    const m = next.matrix;
+    let minX = m[0].length, maxX = -1, minY = m.length, maxY = -1;
+    m.forEach((row, y) => {
       row.forEach((val, x) => {
-        if (val) drawBlock(nextCtx, x + offsetX, y + offsetY, val, size);
+        if (val) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      });
+    });
+    const pieceW = maxX - minX + 1;
+    const pieceH = maxY - minY + 1;
+    const size = 13;
+    const startX = (nextCanvas.width - pieceW * size) / 2;
+    const startY = (nextCanvas.height - pieceH * size) / 2;
+    m.forEach((row, y) => {
+      row.forEach((val, x) => {
+        if (val) {
+          nextCtx.save();
+          nextCtx.fillStyle = COLORS[val];
+          nextCtx.beginPath();
+          nextCtx.roundRect(startX + (x - minX) * size + 1, startY + (y - minY) * size + 1, size - 2, size - 2, 4);
+          nextCtx.fill();
+          nextCtx.restore();
+        }
       });
     });
   }
