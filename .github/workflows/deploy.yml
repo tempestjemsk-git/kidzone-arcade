@@ -1,0 +1,31 @@
+name: Deploy MyGames to Ubuntu VPS
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H 162.33.177.142 >> ~/.ssh/known_hosts
+
+      - name: Deploy to VPS with Docker Compose
+        run: |
+          tar -czf - docker-compose.yml nginx.conf site | \
+            ssh -i ~/.ssh/deploy_key deploy@162.33.177.142 \
+            "tar -xzf - -C /opt/mygames && cd /opt/mygames && docker compose up -d --remove-orphans"
+
+      - name: Verify server health
+        run: |
+          ssh -i ~/.ssh/deploy_key deploy@162.33.177.142 \
+            "cd /opt/mygames && docker compose ps && curl -fsS http://127.0.0.1/health"

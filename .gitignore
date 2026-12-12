@@ -1,0 +1,20 @@
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Secrets / Environment
+.env
+.env.*
+*.pem
+*.key
+id_ed25519*
+
+# Logs & temp
+*.log
+npm-debug.log*
+dist/
+node_modules/
