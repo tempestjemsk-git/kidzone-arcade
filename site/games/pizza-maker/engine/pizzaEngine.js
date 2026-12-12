@@ -17,7 +17,7 @@
   const playScreen = document.getElementById("playScreen");
   const catBadge = document.getElementById("catBadge");
   const costumeList = document.getElementById("costumeList");
-  const forestPath = document.getElementById("forestPath");
+  const forestCanvas = document.getElementById("forestCanvas");
 
   const residentAvatar = document.getElementById("residentAvatar");
   const orderBubble = document.getElementById("orderBubble");
@@ -32,6 +32,20 @@
   let save = loadSave();
   let currentHome = HOMES[0];
   let inPlayMode = false;
+
+  const forestWorld = new root.ForestWorld(
+    forestCanvas,
+    HOMES,
+    (home) => {
+      audio.playStageChime();
+      startHome(home.id);
+    },
+    (kind) => {
+      audio.unlock();
+      if (kind === "locked") audio.playBoop();
+      else audio.playPop();
+    }
+  );
 
   let activePointerId = null;
   let lastWorldPos = null;
@@ -98,33 +112,8 @@
       costumeList.appendChild(btn);
     });
 
-    forestPath.innerHTML = "";
-    const nextUnlockedId = HOMES.find((h) => isHomeUnlocked(save, h.id) && !save.completedHomes.includes(h.id))?.id || 1;
-
-    HOMES.forEach((h) => {
-      const unlocked = isHomeUnlocked(save, h.id);
-      const done = save.completedHomes.includes(h.id);
-      const isCurrent = h.id === nextUnlockedId;
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.dataset.homeId = String(h.id);
-      btn.className = `home-node${done ? " done" : ""}${isCurrent ? " active-home" : ""}${unlocked ? "" : " locked"}`;
-      btn.disabled = !unlocked;
-      const status = done ? "🏅" : (isCurrent ? "😺▶" : unlocked ? "▶" : "🔒");
-      const bearHtml = h.hasBearAmbush && !save.clearedAmbushes.includes(h.id) ? '<span class="bear-tag">🐻</span>' : "";
-      btn.innerHTML = `
-        <span class="home-num">${h.id}</span>
-        ${bearHtml}
-        <span class="home-emoji">${h.animal.emoji}</span>
-        <span class="home-status">${status}</span>
-      `;
-      btn.addEventListener("click", () => {
-        audio.unlock();
-        audio.playPop();
-        startHome(h.id);
-      });
-      forestPath.appendChild(btn);
-    });
+    forestWorld.resize();
+    forestWorld.focusOnCurrentHome(save, isHomeUnlocked);
   }
 
   function startHome(homeId, skipBear = false) {
@@ -527,6 +516,9 @@
         audio.playBoop();
       }
       renderer.render(state, nowMs / 1000, lastWorldPos, save);
+    } else {
+      forestWorld.step(dt, save, isHomeUnlocked);
+      forestWorld.render(nowMs / 1000, save, isHomeUnlocked);
     }
     rafId = requestAnimationFrame(loop);
   }
@@ -536,6 +528,7 @@
 
   window.addEventListener("pagehide", () => {
     if (rafId) cancelAnimationFrame(rafId);
+    forestWorld.destroy();
     renderer.destroy();
     audio.destroy();
   });

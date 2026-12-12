@@ -1,4 +1,4 @@
-// HiDPI 400x400 Canvas Renderer for Forest Cat Pizza Adventure
+// 2.5D Textured Kitchen & Realistic Appetizing Food Renderer (HiDPI 400x400)
 (function (root) {
   const { WORLD_SIZE, CX, CY, STAGES } = root.ForestPizzaCore;
 
@@ -8,7 +8,20 @@
       this.ctx = canvas.getContext("2d");
       this.dpr = 1;
       this._ro = null;
+      this._patterns = null;
       this._initResizeObserver();
+    }
+
+    _ensurePatterns() {
+      if (this._patterns) return this._patterns;
+      const tex = root.PizzaTextures.getTextures();
+      this._patterns = {
+        wood: this.ctx.createPattern(tex.wood, "repeat"),
+        doughRaw: this.ctx.createPattern(tex.doughRaw, "repeat"),
+        doughPrebaked: this.ctx.createPattern(tex.doughPrebaked, "repeat"),
+        doughBaked: this.ctx.createPattern(tex.doughBaked, "repeat"),
+      };
+      return this._patterns;
     }
 
     _initResizeObserver() {
@@ -43,30 +56,36 @@
     render(state, timeSec, pointerPos, save) {
       const ctx = this.ctx;
       const scale = this.canvas.width / WORLD_SIZE;
+      const pats = this._ensurePatterns();
+
       ctx.save();
       ctx.scale(scale, scale);
       ctx.clearRect(0, 0, WORLD_SIZE, WORLD_SIZE);
 
       const st = state.stage;
       if (st === STAGES.DOUGH_MIX) {
-        this._drawMixBowl(ctx, state);
+        this._drawCountertop(ctx, pats);
+        this._drawMixBowl25D(ctx, state, pats);
       } else if (st === STAGES.DOUGH_KNEAD || st === STAGES.DOUGH_ROLL) {
-        this._drawWoodenPeel(ctx);
-        this._drawDough(ctx, state, 0);
-        if (st === STAGES.DOUGH_ROLL) this._drawRollingPin(ctx, state);
+        this._drawCountertop(ctx, pats);
+        this._drawWoodenPeel25D(ctx, pats);
+        this._drawTexturedDough(ctx, state, 0, pats);
+        if (st === STAGES.DOUGH_ROLL) this._drawRollingPin25D(ctx, state);
       } else if (st === STAGES.PREBAKE || st === STAGES.FINAL_BAKE) {
-        this._drawOvenStage(ctx, state, timeSec);
+        this._drawBrickOven25D(ctx, state, timeSec, pats);
       } else if (st === STAGES.CHOP) {
-        this._drawChopBoard(ctx, state);
+        this._drawCountertop(ctx, pats);
+        this._drawChopBoard25D(ctx, state, pats);
       } else if (st === STAGES.SAUCE || st === STAGES.TOPPINGS || st === STAGES.CHEESE || st === STAGES.PUZZLE) {
-        this._drawWoodenPeel(ctx);
+        this._drawCountertop(ctx, pats);
+        this._drawWoodenPeel25D(ctx, pats);
         const brown = st === STAGES.PUZZLE ? 1 : 0.45;
-        this._drawDough(ctx, state, brown);
-        this._drawSauce(ctx, state);
-        this._drawChoppedToppings(ctx, state);
-        this._drawCheese(ctx, state, st === STAGES.PUZZLE);
-        if (st === STAGES.SAUCE) this._drawSauceSpoon(ctx, pointerPos, timeSec);
-        if (st === STAGES.CHEESE) this._drawShaker(ctx, state, timeSec);
+        this._drawTexturedDough(ctx, state, brown, pats);
+        this._drawRichMarinara(ctx, state);
+        this._drawRealisticToppings(ctx, state, st === STAGES.PUZZLE);
+        this._drawMeltingCheese(ctx, state, st === STAGES.PUZZLE ? 1 : 0);
+        if (st === STAGES.SAUCE) this._drawSauceSpoon25D(ctx, pointerPos, timeSec);
+        if (st === STAGES.CHEESE) this._drawShaker25D(ctx, state, timeSec);
         if (st === STAGES.PUZZLE) this._drawSteam(ctx, timeSec);
       } else if (st === STAGES.REWARD) {
         this._drawKissAndMedalScene(ctx, state, timeSec, save);
@@ -78,157 +97,234 @@
       ctx.restore();
     }
 
-    _drawMixBowl(ctx, state) {
-      // Ceramic mixing bowl
-      ctx.fillStyle = "rgba(67, 20, 7, 0.1)";
-      ctx.beginPath();
-      ctx.arc(CX, CY + 10, 146, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "#38bdf8";
-      ctx.beginPath();
-      ctx.arc(CX, CY, 142, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "#f8fafc";
-      ctx.beginPath();
-      ctx.arc(CX, CY, 122, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Dough batter thickening as mixProgress rises
-      const r = 64 + (state.mixProgress / 100) * 34;
-      ctx.fillStyle = "#f7d7a3";
-      ctx.beginPath();
-      ctx.arc(CX, CY, r, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Flour swirls
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 6;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.arc(CX, CY, r * 0.55, state.mixAngle, state.mixAngle + 2.4);
-      ctx.stroke();
-
-      // Rotating wooden spoon
-      const sx = CX + Math.cos(state.mixAngle) * 58;
-      const sy = CY + Math.sin(state.mixAngle) * 58;
+    _drawCountertop(ctx, pats) {
       ctx.save();
-      ctx.translate(sx, sy);
-      ctx.rotate(state.mixAngle + 0.6);
-      ctx.fillStyle = "#b0743f";
+      ctx.fillStyle = pats.wood;
       ctx.beginPath();
-      ctx.roundRect(-8, -10, 82, 14, 7);
+      ctx.roundRect(6, 6, WORLD_SIZE - 12, WORLD_SIZE - 12, 24);
       ctx.fill();
-      ctx.fillStyle = "#d99b52";
+      // Soft top-down kitchen vignette lighting
+      const light = ctx.createRadialGradient(CX - 30, CY - 40, 40, CX, CY, 230);
+      light.addColorStop(0, "rgba(255, 248, 232, 0.24)");
+      light.addColorStop(1, "rgba(55, 26, 8, 0.28)");
+      ctx.fillStyle = light;
       ctx.beginPath();
-      ctx.ellipse(-6, -3, 18, 12, 0, 0, Math.PI * 2);
+      ctx.roundRect(6, 6, WORLD_SIZE - 12, WORLD_SIZE - 12, 24);
       ctx.fill();
       ctx.restore();
     }
 
-    _drawWoodenPeel(ctx) {
-      ctx.fillStyle = "#b0743f";
+    _drawMixBowl25D(ctx, state, pats) {
+      // 2.5D shadow under bowl
+      ctx.fillStyle = "rgba(45, 20, 6, 0.34)";
       ctx.beginPath();
-      ctx.roundRect(CX - 22, CY + 138, 44, 52, 14);
+      ctx.ellipse(CX + 6, CY + 16, 138, 132, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "rgba(67, 20, 7, 0.12)";
+
+      // Ceramic outer shell gradient
+      const shell = ctx.createLinearGradient(CX - 130, CY - 130, CX + 130, CY + 130);
+      shell.addColorStop(0, "#7dd3fc");
+      shell.addColorStop(0.5, "#0ea5e9");
+      shell.addColorStop(1, "#0369a1");
+      ctx.fillStyle = shell;
       ctx.beginPath();
-      ctx.arc(CX, CY + 8, 162, 0, Math.PI * 2);
+      ctx.arc(CX, CY, 136, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#d99b52";
+
+      // Inner ceramic cavity with depth shadow
+      const inner = ctx.createRadialGradient(CX + 16, CY + 16, 20, CX, CY, 118);
+      inner.addColorStop(0, "#ffffff");
+      inner.addColorStop(0.78, "#f1f5f9");
+      inner.addColorStop(1, "#94a3b8");
+      ctx.fillStyle = inner;
       ctx.beginPath();
-      ctx.arc(CX, CY, 160, 0, Math.PI * 2);
+      ctx.arc(CX, CY, 116, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "#c2854c";
-      ctx.lineWidth = 4;
+
+      // Textured dough mass forming inside bowl
+      const r = 56 + (state.mixProgress / 100) * 40;
+      ctx.save();
       ctx.beginPath();
-      ctx.arc(CX, CY, 152, 0, Math.PI * 2);
+      ctx.arc(CX, CY, r, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = pats.doughRaw;
+      ctx.fillRect(CX - r, CY - r, r * 2, r * 2);
+      ctx.restore();
+
+      // Specular flour/water swirls
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+      ctx.lineWidth = 6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(CX, CY, r * 0.56, state.mixAngle, state.mixAngle + 2.3);
+      ctx.stroke();
+
+      // 2.5D wooden mixing spoon with shadow
+      const sx = CX + Math.cos(state.mixAngle) * 52;
+      const sy = CY + Math.sin(state.mixAngle) * 52;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(state.mixAngle + 0.6);
+      ctx.fillStyle = "rgba(45, 20, 6, 0.25)";
+      ctx.beginPath();
+      ctx.roundRect(-4, -3, 84, 14, 7);
+      ctx.fill();
+      const sp = ctx.createLinearGradient(0, -10, 0, 8);
+      sp.addColorStop(0, "#e5b272");
+      sp.addColorStop(1, "#9a5d28");
+      ctx.fillStyle = sp;
+      ctx.beginPath();
+      ctx.roundRect(-8, -10, 84, 14, 7);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(-6, -3, 19, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _drawWoodenPeel25D(ctx, pats) {
+      // 2.5D peel thickness & shadow
+      ctx.fillStyle = "rgba(40, 18, 5, 0.34)";
+      ctx.beginPath();
+      ctx.arc(CX + 5, CY + 12, 158, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Extruded wooden rim edge
+      ctx.fillStyle = "#8a5223";
+      ctx.beginPath();
+      ctx.arc(CX, CY + 6, 156, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Textured peel face
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(CX, CY, 155, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = pats.wood;
+      ctx.fillRect(CX - 160, CY - 160, 320, 320);
+      ctx.fillStyle = "rgba(255, 240, 212, 0.22)";
+      ctx.fillRect(CX - 160, CY - 160, 320, 320);
+      ctx.restore();
+
+      ctx.strokeStyle = "rgba(120, 65, 22, 0.35)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(CX, CY, 148, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    _drawDough(ctx, state, brownAmount) {
+    _drawTexturedDough(ctx, state, brownAmount, pats) {
       const r = state.getDoughRadius();
       ctx.save();
       ctx.translate(CX, CY);
       ctx.scale(state.doughSquashX, state.doughSquashY);
 
-      const rimColor = brownAmount > 0.7 ? "#b45309" : brownAmount > 0.2 ? "#d98a3c" : "#e3ae6d";
-      const faceColor = brownAmount > 0.7 ? "#eab354" : brownAmount > 0.2 ? "#f3c778" : "#f7d7a3";
+      // Soft cast shadow onto peel
+      ctx.fillStyle = "rgba(65, 32, 10, 0.28)";
+      ctx.beginPath();
+      ctx.arc(4, 7, r + 2, 0, Math.PI * 2);
+      ctx.fill();
 
-      ctx.fillStyle = rimColor;
+      // Textured artisanal dough clipped to circle
+      ctx.save();
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.clip();
+      ctx.fillStyle = brownAmount > 0.7 ? pats.doughBaked : brownAmount > 0.2 ? pats.doughPrebaked : pats.doughRaw;
+      ctx.fillRect(-r, -r, r * 2, r * 2);
 
-      ctx.fillStyle = faceColor;
-      ctx.beginPath();
-      ctx.arc(0, 0, Math.max(52, r - 18), 0, Math.PI * 2);
-      ctx.fill();
+      // 3D raised puffy cornicione (crust rim lighting & inner recess shadow)
+      const rim = ctx.createRadialGradient(-r * 0.12, -r * 0.14, r * 0.62, 0, 0, r);
+      rim.addColorStop(0, "rgba(255, 250, 240, 0.08)");
+      rim.addColorStop(0.76, "rgba(130, 68, 18, 0.12)");
+      rim.addColorStop(0.88, brownAmount > 0.5 ? "rgba(255, 218, 148, 0.32)" : "rgba(255, 252, 245, 0.32)");
+      rim.addColorStop(1, brownAmount > 0.5 ? "rgba(110, 42, 8, 0.55)" : "rgba(155, 98, 42, 0.42)");
+      ctx.fillStyle = rim;
+      ctx.fillRect(-r, -r, r * 2, r * 2);
+      ctx.restore();
+
       ctx.restore();
     }
 
-    _drawRollingPin(ctx, state) {
+    _drawRollingPin25D(ctx, state) {
       const y = state.pinY;
       ctx.save();
       ctx.translate(CX, y);
-      // Handles
-      ctx.fillStyle = "#92400e";
+      // Cast shadow across dough
+      ctx.fillStyle = "rgba(55, 25, 8, 0.26)";
       ctx.beginPath();
-      ctx.roundRect(-132, -10, 264, 20, 10);
+      ctx.roundRect(-92, 8, 184, 24, 10);
       ctx.fill();
-      // Main wooden roller
-      ctx.fillStyle = "#d99b52";
+      // Turned handles
+      ctx.fillStyle = "#78350f";
       ctx.beginPath();
-      ctx.roundRect(-94, -18, 188, 36, 12);
+      ctx.roundRect(-136, -9, 272, 18, 9);
       ctx.fill();
-      ctx.fillStyle = "rgba(255,255,255,0.22)";
-      ctx.fillRect(-84, -12, 168, 7);
+      // Cylindrical 3D shaded wooden barrel
+      const cyl = ctx.createLinearGradient(0, -19, 0, 19);
+      cyl.addColorStop(0, "#f5d09b");
+      cyl.addColorStop(0.32, "#dfa461");
+      cyl.addColorStop(0.8, "#a6632a");
+      cyl.addColorStop(1, "#7c4215");
+      ctx.fillStyle = cyl;
+      ctx.beginPath();
+      ctx.roundRect(-96, -19, 192, 38, 12);
+      ctx.fill();
       ctx.restore();
     }
 
-    _drawOvenStage(ctx, state, timeSec) {
-      // Warm brick oven interior
+    _drawBrickOven25D(ctx, state, timeSec, pats) {
+      // Terracotta brick arch surround
       ctx.fillStyle = "#7c2d12";
       ctx.beginPath();
-      ctx.roundRect(14, 14, WORLD_SIZE - 28, WORLD_SIZE - 28, 28);
+      ctx.roundRect(8, 8, WORLD_SIZE - 16, WORLD_SIZE - 16, 26);
       ctx.fill();
 
-      // Glowing flame aura based on flameLevel
-      const glowAlpha = 0.25 + (state.flameLevel / 100) * 0.5;
-      const grad = ctx.createRadialGradient(CX - 30, CY + 20, 20, CX - 30, CY, 160);
-      grad.addColorStop(0, `rgba(251, 146, 60, ${glowAlpha})`);
-      grad.addColorStop(1, "rgba(124, 45, 18, 0)");
-      ctx.fillStyle = grad;
-      ctx.fillRect(14, 14, WORLD_SIZE - 28, WORLD_SIZE - 28);
+      // Subtle brick pattern along top & sides
+      ctx.fillStyle = "rgba(234, 88, 12, 0.22)";
+      for (let row = 0; row < 4; row++) {
+        for (let col = 0; col < 7; col++) {
+          ctx.fillRect(18 + col * 54 + (row % 2) * 24, 16 + row * 16, 46, 11);
+        }
+      }
 
-      // Pizza inside oven (shifted slightly left to make room for Flame Meter)
+      // Dark stone hearth interior
+      ctx.fillStyle = "#29150e";
+      ctx.beginPath();
+      ctx.roundRect(20, 68, 296, 310, [130, 130, 20, 20]);
+      ctx.fill();
+
+      // Flickering volumetric firelight
+      const flicker = 0.25 + (state.flameLevel / 100) * 0.55 + Math.sin(timeSec * 18) * 0.04;
+      const fire = ctx.createRadialGradient(168, 240, 20, 168, 220, 165);
+      fire.addColorStop(0, `rgba(253, 186, 116, ${flicker})`);
+      fire.addColorStop(0.6, `rgba(234, 88, 12, ${flicker * 0.55})`);
+      fire.addColorStop(1, "rgba(41, 21, 14, 0)");
+      ctx.fillStyle = fire;
+      ctx.fillRect(20, 68, 296, 310);
+
+      // Pizza baking on hot stone hearth
       ctx.save();
-      ctx.translate(-26, 0);
-      ctx.scale(0.84, 0.84);
-      ctx.translate(36, 36);
+      ctx.translate(-30, 26);
+      ctx.scale(0.8, 0.8);
+      ctx.translate(48, 38);
       const isFinal = state.stage === STAGES.FINAL_BAKE;
       const brown = isFinal ? 0.5 + (state.finalBakeProgress / 100) * 0.5 : (state.prebakeProgress / 100) * 0.55;
-      this._drawDough(ctx, state, brown);
+      this._drawTexturedDough(ctx, state, brown, pats);
       if (isFinal) {
-        this._drawSauce(ctx, state);
-        this._drawChoppedToppings(ctx, state);
-        this._drawCheese(ctx, state, state.finalBakeProgress > 50);
+        this._drawRichMarinara(ctx, state);
+        this._drawRealisticToppings(ctx, state, state.finalBakeProgress > 50);
+        this._drawMeltingCheese(ctx, state, state.finalBakeProgress / 100);
       }
       ctx.restore();
 
-      // Big vertical Flame Meter on right side (x=330..366, y=56..344)
-      const mx = 330;
-      const my = 56;
-      const mw = 34;
-      const mh = 288;
-
+      // Vertical Flame Meter with Generous Green Zone
+      const mx = 330, my = 56, mw = 34, mh = 288;
       ctx.fillStyle = "#1e293b";
       ctx.beginPath();
       ctx.roundRect(mx, my, mw, mh, 17);
       ctx.fill();
 
-      // Generous GREEN ZONE (28..78%)
       const gzTop = my + mh * (1 - state.flameGreenMax / 100);
       const gzBot = my + mh * (1 - state.flameGreenMin / 100);
       ctx.fillStyle = state.isFlameInGreenZone() ? "#22c55e" : "rgba(34, 197, 94, 0.5)";
@@ -236,12 +332,9 @@
       ctx.roundRect(mx + 4, gzTop, mw - 8, gzBot - gzTop, 12);
       ctx.fill();
 
-      // Flame marker bubble
       const fy = my + mh * (1 - state.flameLevel / 100);
-      const pulse = 1 + Math.sin(timeSec * 12) * 0.08;
       ctx.save();
       ctx.translate(mx + mw / 2, fy);
-      ctx.scale(pulse, pulse);
       ctx.fillStyle = state.isFlameInGreenZone() ? "#fef08a" : "#fb923c";
       ctx.beginPath();
       ctx.arc(0, 0, 15, 0, Math.PI * 2);
@@ -253,184 +346,147 @@
       ctx.restore();
     }
 
-    _drawChopBoard(ctx, state) {
-      // Wooden cutting board
-      ctx.fillStyle = "#d99b52";
-      ctx.beginPath();
-      ctx.roundRect(36, 62, 328, 276, 28);
-      ctx.fill();
-      ctx.strokeStyle = "#b0743f";
-      ctx.lineWidth = 6;
-      ctx.stroke();
-
-      // Remaining whole ingredient shrinking as chops increase + chopped pile growing!
-      const id = state.choppingId || "pepperoni";
-      const remain = Math.max(0, 1 - state.chopCount / state.chopTarget);
-
-      if (remain > 0) {
-        ctx.save();
-        ctx.translate(CX - 30, CY + 10);
-        ctx.scale(0.85 + remain * 0.65, 0.85 + remain * 0.65);
-        this._drawWholeIngredient(ctx, id);
-        ctx.restore();
-      }
-
-      // Already chopped small pieces pile on the right
-      for (let i = 0; i < state.chopCount * 2; i++) {
-        ctx.save();
-        ctx.translate(CX + 55 + (i % 3) * 24, CY - 18 + Math.floor(i / 3) * 24);
-        ctx.rotate(i * 0.7);
-        this._drawChoppedPiece(ctx, id);
-        ctx.restore();
-      }
-
-      // Animated chopping knife
-      ctx.save();
-      const slashY = state.knifeSlash > 0 ? CY + 22 : CY - 34;
-      ctx.translate(CX - 10, slashY);
-      ctx.rotate(state.knifeSlash > 0 ? -0.15 : 0.12);
-      ctx.fillStyle = "#e2e8f0";
-      ctx.beginPath();
-      ctx.roundRect(-55, -14, 88, 24, 6);
-      ctx.fill();
-      ctx.fillStyle = "#475569";
-      ctx.beginPath();
-      ctx.roundRect(30, -10, 44, 16, 6);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    _drawWholeIngredient(ctx, id) {
-      if (id === "pepperoni") {
-        // Whole salami log
-        ctx.fillStyle = "#991b1b";
-        ctx.beginPath();
-        ctx.roundRect(-42, -20, 84, 40, 18);
-        ctx.fill();
-        ctx.fillStyle = "#ef4444";
-        ctx.beginPath();
-        ctx.ellipse(38, 0, 10, 19, 0, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (id === "mushroom") {
-        ctx.fillStyle = "#e7d8c3";
-        ctx.beginPath();
-        ctx.roundRect(-14, 0, 28, 34, 8);
-        ctx.fill();
-        ctx.fillStyle = "#a68a6d";
-        ctx.beginPath();
-        ctx.arc(0, 4, 38, Math.PI, 0);
-        ctx.fill();
-      } else if (id === "olive") {
-        ctx.fillStyle = "#1f242d";
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 30, 22, 0, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (id === "pineapple") {
-        ctx.fillStyle = "#16a34a";
-        ctx.beginPath();
-        ctx.moveTo(-16, -24); ctx.lineTo(0, -54); ctx.lineTo(16, -24); ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = "#facc15";
-        ctx.beginPath();
-        ctx.ellipse(0, 6, 30, 34, 0, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (id === "pepper") {
-        ctx.fillStyle = "#16a34a";
-        ctx.beginPath();
-        ctx.roundRect(-28, -28, 56, 56, 22);
-        ctx.fill();
-        ctx.fillStyle = "#14532d";
-        ctx.fillRect(-4, -38, 8, 12);
-      } else if (id === "corn") {
-        ctx.fillStyle = "#fde047";
-        ctx.beginPath();
-        ctx.roundRect(-42, -16, 84, 32, 16);
-        ctx.fill();
-      }
-    }
-
-    _drawSauce(ctx, state) {
+    _drawRichMarinara(ctx, state) {
       if (state.sauceStrokes.length === 0) return;
-      ctx.fillStyle = "#e03e2d";
+      ctx.save();
+      // Deep rich crushed tomato base
+      ctx.fillStyle = "#c8281c";
       for (let i = 0; i < state.sauceStrokes.length; i++) {
         const s = state.sauceStrokes[i];
         ctx.beginPath();
         ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
         ctx.fill();
       }
+      // Glossy wet sheen & oregano herb specks
+      for (let i = 0; i < state.sauceStrokes.length; i += 2) {
+        const s = state.sauceStrokes[i];
+        ctx.fillStyle = "rgba(255, 168, 145, 0.24)";
+        ctx.beginPath();
+        ctx.arc(s.x - 5, s.y - 5, s.r * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "rgba(34, 84, 38, 0.55)";
+        ctx.fillRect(s.x + 4, s.y + 3, 2.5, 2.5);
+      }
+      ctx.restore();
     }
 
-    _drawChoppedToppings(ctx, state) {
+    _drawRealisticToppings(ctx, state, baked) {
       for (let i = 0; i < state.toppings.length; i++) {
         const t = state.toppings[i];
         ctx.save();
         ctx.translate(t.x, t.y);
         ctx.rotate(t.rot);
         ctx.scale(t.scale, t.scale);
-        this._drawChoppedPiece(ctx, t.id);
+        // Subtle 2.5D cast shadow onto sauce
+        ctx.fillStyle = "rgba(65, 14, 8, 0.32)";
+        ctx.beginPath();
+        ctx.arc(2, 3, 10, 0, Math.PI * 2);
+        ctx.fill();
+        this._drawChoppedPiece(ctx, t.id, baked);
         ctx.restore();
       }
     }
 
-    _drawChoppedPiece(ctx, id) {
+    _drawChoppedPiece(ctx, id, baked) {
       if (id === "pepperoni") {
-        ctx.fillStyle = "#b92b27";
+        const g = ctx.createRadialGradient(-3, -3, 2, 0, 0, 11);
+        g.addColorStop(0, "#d93b2e");
+        g.addColorStop(0.75, baked ? "#8c1d18" : "#a8241d");
+        g.addColorStop(1, baked ? "#5c110d" : "#7f1d1d");
+        ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.arc(0, 0, 10, 0, Math.PI * 2);
+        ctx.arc(0, 0, 11, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = "#f4a29e";
+        // Marbled fat flecks & glossy sheen
+        ctx.fillStyle = "rgba(254, 215, 200, 0.78)";
         ctx.beginPath();
-        ctx.arc(-3, -3, 1.8, 0, Math.PI * 2);
-        ctx.arc(3.5, 2, 1.5, 0, Math.PI * 2);
+        ctx.arc(-4, -3, 1.8, 0, Math.PI * 2);
+        ctx.arc(4, 2, 1.5, 0, Math.PI * 2);
+        ctx.arc(-1, 5, 1.3, 0, Math.PI * 2);
         ctx.fill();
       } else if (id === "mushroom") {
-        ctx.fillStyle = "#e7d8c3";
+        ctx.fillStyle = "#efe4d2";
         ctx.beginPath();
-        ctx.roundRect(-3, 0, 6, 8, 2);
+        ctx.roundRect(-3.5, 0, 7, 9, 2.5);
         ctx.fill();
-        ctx.fillStyle = "#a68a6d";
+        ctx.fillStyle = "#6b5442";
         ctx.beginPath();
-        ctx.arc(0, 1, 9, Math.PI, 0);
+        ctx.ellipse(0, 1, 8, 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+        const cap = ctx.createRadialGradient(-2, -4, 1, 0, 0, 10);
+        cap.addColorStop(0, "#c8b298");
+        cap.addColorStop(1, "#7c6148");
+        ctx.fillStyle = cap;
+        ctx.beginPath();
+        ctx.arc(0, 1, 10, Math.PI, 0);
         ctx.fill();
       } else if (id === "olive") {
-        ctx.strokeStyle = "#1f242d";
-        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#18181b";
+        ctx.lineWidth = 4.5;
         ctx.beginPath();
-        ctx.arc(0, 0, 6, 0, Math.PI * 2);
+        ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(255,255,255,0.45)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 6.5, -2.2, -1.0);
         ctx.stroke();
       } else if (id === "pineapple") {
-        ctx.fillStyle = "#facc15";
+        const g = ctx.createLinearGradient(-7, -6, 7, 6);
+        g.addColorStop(0, "#fef08a");
+        g.addColorStop(1, "#eab308");
+        ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.roundRect(-7, -6, 14, 12, 3);
+        ctx.roundRect(-7.5, -6, 15, 12, 3);
         ctx.fill();
+        ctx.strokeStyle = "rgba(180, 110, 10, 0.35)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
       } else if (id === "pepper") {
-        ctx.strokeStyle = "#16a34a";
-        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#15803d";
+        ctx.lineWidth = 5;
         ctx.lineCap = "round";
         ctx.beginPath();
-        ctx.arc(0, 0, 8, 0.4, Math.PI * 1.4);
+        ctx.arc(0, 0, 8.5, 0.35, Math.PI * 1.45);
+        ctx.stroke();
+        ctx.strokeStyle = "#86efac";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, 7, 0.45, Math.PI * 1.3);
         ctx.stroke();
       } else if (id === "corn") {
-        ctx.fillStyle = "#fde047";
+        const g = ctx.createRadialGradient(-2, -2, 1, 0, 0, 6);
+        g.addColorStop(0, "#fef9c3");
+        g.addColorStop(0.6, "#facc15");
+        g.addColorStop(1, "#ca8a04");
+        ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.ellipse(0, 0, 5.5, 4, 0.2, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, 6, 4.5, 0.2, 0, Math.PI * 2);
         ctx.fill();
       }
     }
 
-    _drawCheese(ctx, state, melted) {
-      ctx.fillStyle = melted ? "#facc15" : "#fef08a";
+    _drawMeltingCheese(ctx, state, meltAmount) {
+      // As meltAmount goes 0 -> 1, shreds widen, soften, and develop golden-brown melted pools
+      const widthBoost = 1 + meltAmount * 0.9;
       for (let i = 0; i < state.settledCheese.length; i++) {
         const c = state.settledCheese[i];
         ctx.save();
         ctx.translate(c.x, c.y);
         ctx.rotate(c.rot);
+        ctx.fillStyle = meltAmount > 0.5 ? "#fde047" : "#fef3c7";
         ctx.beginPath();
-        ctx.roundRect(-c.len / 2, -2.2, c.len, 4.4, 2.2);
+        ctx.roundRect(-c.len / 2, -2.2 * widthBoost, c.len, 4.4 * widthBoost, 3);
         ctx.fill();
+        if (meltAmount > 0.65 && i % 9 === 0) {
+          ctx.fillStyle = "rgba(180, 95, 18, 0.45)";
+          ctx.beginPath();
+          ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
-      ctx.fillStyle = "#fef9c3";
+      ctx.fillStyle = "#fffbeb";
       for (let i = 0; i < state.fallingCheese.length; i++) {
         const c = state.fallingCheese[i];
         ctx.save();
@@ -443,13 +499,122 @@
       }
     }
 
-    _drawSauceSpoon(ctx, pointerPos, timeSec) {
+    _drawChopBoard25D(ctx, state, pats) {
+      // 2.5D beveled chopping board with shadow
+      ctx.fillStyle = "rgba(45, 20, 6, 0.34)";
+      ctx.beginPath();
+      ctx.roundRect(38, 70, 328, 272, 24);
+      ctx.fill();
+      ctx.fillStyle = "#8a5223";
+      ctx.beginPath();
+      ctx.roundRect(34, 66, 328, 272, 24);
+      ctx.fill();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(34, 58, 328, 272, 24);
+      ctx.clip();
+      ctx.fillStyle = pats.wood;
+      ctx.fillRect(34, 58, 328, 272);
+      ctx.fillStyle = "rgba(255, 244, 224, 0.28)";
+      ctx.fillRect(34, 58, 328, 272);
+      ctx.restore();
+
+      const id = state.choppingId || "pepperoni";
+      const remain = Math.max(0, 1 - state.chopCount / state.chopTarget);
+
+      if (remain > 0) {
+        ctx.save();
+        ctx.translate(CX - 34, CY + 10);
+        ctx.scale(0.85 + remain * 0.65, 0.85 + remain * 0.65);
+        this._drawWholeIngredient(ctx, id);
+        ctx.restore();
+      }
+
+      for (let i = 0; i < state.chopCount * 2; i++) {
+        ctx.save();
+        ctx.translate(CX + 56 + (i % 3) * 24, CY - 18 + Math.floor(i / 3) * 24);
+        ctx.rotate(i * 0.7);
+        this._drawChoppedPiece(ctx, id, false);
+        ctx.restore();
+      }
+
+      // Metallic chef's knife
+      ctx.save();
+      const slashY = state.knifeSlash > 0 ? CY + 22 : CY - 34;
+      ctx.translate(CX - 10, slashY);
+      ctx.rotate(state.knifeSlash > 0 ? -0.15 : 0.12);
+      const blade = ctx.createLinearGradient(-55, -14, -55, 12);
+      blade.addColorStop(0, "#f8fafc");
+      blade.addColorStop(1, "#94a3b8");
+      ctx.fillStyle = blade;
+      ctx.beginPath();
+      ctx.roundRect(-55, -14, 90, 25, [6, 2, 2, 14]);
+      ctx.fill();
+      ctx.fillStyle = "#334155";
+      ctx.beginPath();
+      ctx.roundRect(33, -10, 44, 16, 6);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _drawWholeIngredient(ctx, id) {
+      if (id === "pepperoni") {
+        ctx.fillStyle = "#881337";
+        ctx.beginPath();
+        ctx.roundRect(-42, -20, 84, 40, 18);
+        ctx.fill();
+        ctx.fillStyle = "#dc2626";
+        ctx.beginPath();
+        ctx.ellipse(38, 0, 10, 19, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (id === "mushroom") {
+        ctx.fillStyle = "#efe4d2";
+        ctx.beginPath();
+        ctx.roundRect(-14, 0, 28, 34, 8);
+        ctx.fill();
+        ctx.fillStyle = "#8c6d53";
+        ctx.beginPath();
+        ctx.arc(0, 4, 38, Math.PI, 0);
+        ctx.fill();
+      } else if (id === "olive") {
+        ctx.fillStyle = "#18181b";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 30, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (id === "pineapple") {
+        ctx.fillStyle = "#15803d";
+        ctx.beginPath();
+        ctx.moveTo(-16, -24); ctx.lineTo(0, -54); ctx.lineTo(16, -24); ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#eab308";
+        ctx.beginPath();
+        ctx.ellipse(0, 6, 30, 34, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (id === "pepper") {
+        ctx.fillStyle = "#15803d";
+        ctx.beginPath();
+        ctx.roundRect(-28, -28, 56, 56, 22);
+        ctx.fill();
+      } else if (id === "corn") {
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath();
+        ctx.roundRect(-42, -16, 84, 32, 16);
+        ctx.fill();
+      }
+    }
+
+    _drawSauceSpoon25D(ctx, pointerPos, timeSec) {
       const sx = pointerPos ? pointerPos.x : CX + Math.cos(timeSec * 2.2) * 34;
       const sy = pointerPos ? pointerPos.y : CY + Math.sin(timeSec * 2.2) * 24;
       ctx.save();
       ctx.translate(sx, sy);
       ctx.rotate(-0.45);
-      ctx.fillStyle = "#b0743f";
+      ctx.fillStyle = "rgba(45, 20, 6, 0.24)";
+      ctx.beginPath();
+      ctx.ellipse(3, 5, 19, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#9a5d28";
       ctx.beginPath();
       ctx.roundRect(10, -5, 48, 10, 5);
       ctx.fill();
@@ -457,20 +622,24 @@
       ctx.beginPath();
       ctx.ellipse(0, 0, 18, 13, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#e03e2d";
+      ctx.fillStyle = "#c8281c";
       ctx.beginPath();
       ctx.ellipse(-1, 0, 12, 8, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    _drawShaker(ctx, state, timeSec) {
+    _drawShaker25D(ctx, state, timeSec) {
       const s = state.shaker;
       const bob = s.grabbed ? 0 : Math.sin(timeSec * 4) * 4;
       ctx.save();
       ctx.translate(s.x, s.y + bob);
       ctx.rotate(s.tilt);
-      ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+      ctx.fillStyle = "rgba(45, 20, 6, 0.24)";
+      ctx.beginPath();
+      ctx.roundRect(-14, -18, 36, 44, 10);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
       ctx.strokeStyle = "#cbd5e1";
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -490,7 +659,7 @@
 
     _drawSteam(ctx, timeSec) {
       ctx.save();
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.6)";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.62)";
       ctx.lineWidth = 4;
       ctx.lineCap = "round";
       for (let i = -1; i <= 1; i++) {
@@ -507,33 +676,23 @@
     }
 
     _drawKissAndMedalScene(ctx, state, timeSec, save) {
-      // Cheerful sunny meadow card
       ctx.fillStyle = "#fef9c3";
       ctx.beginPath();
       ctx.roundRect(14, 14, WORLD_SIZE - 28, WORLD_SIZE - 28, 28);
       ctx.fill();
-
-      // Cat Chef on left with rosy blushing cheek!
       this._drawCatFace(ctx, CX - 48, CY + 12, 1.45, save?.costume, true);
-
-      // Happy animal resident leaning in with a kiss!
       const lean = Math.sin(timeSec * 4) * 6;
       ctx.font = "68px system-ui";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(state.home?.animal?.emoji || "🐰", CX + 62 - lean, CY + 8);
-
-      // Kiss mark + big gleaming Medal
       ctx.font = "34px system-ui";
       ctx.fillText("💋", CX - 10, CY + 12);
-
-      const bob = Math.sin(timeSec * 5) * 6;
       ctx.font = "64px system-ui";
-      ctx.fillText("🏅", CX, CY - 92 + bob);
+      ctx.fillText("🏅", CX, CY - 92 + Math.sin(timeSec * 5) * 6);
     }
 
     _drawBearForestScene(ctx, state, timeSec, save) {
-      // Sunlit forest clearing
       ctx.fillStyle = "#dcfce7";
       ctx.beginPath();
       ctx.roundRect(14, 14, WORLD_SIZE - 28, WORLD_SIZE - 28, 28);
@@ -552,20 +711,15 @@
         return;
       }
 
-      // Friendly non-scary Bear at top
       ctx.font = "54px system-ui";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText("🐻", state.bearX, 64 + Math.sin(timeSec * 5) * 4);
-
-      // Falling Honey Stars & silly Acorns
       ctx.font = "34px system-ui";
       for (let i = 0; i < state.bearItems.length; i++) {
         const it = state.bearItems[i];
         ctx.fillText(it.kind === "star" ? "⭐" : "🌰", it.x, it.y);
       }
-
-      // Cat Chef at bottom
       const hopY = state.catHop > 0 ? -Math.sin((state.catHop / 0.4) * Math.PI) * 24 : 0;
       this._drawCatFace(ctx, state.catX, 336 + hopY, 1.05, save?.costume, false);
     }
@@ -574,20 +728,14 @@
       ctx.save();
       ctx.translate(x, y);
       ctx.scale(scale, scale);
-
-      // Ears
       ctx.fillStyle = "#f59e0b";
       ctx.beginPath();
       ctx.moveTo(-22, -10); ctx.lineTo(-15, -32); ctx.lineTo(-2, -16); ctx.closePath();
       ctx.moveTo(22, -10); ctx.lineTo(15, -32); ctx.lineTo(2, -16); ctx.closePath();
       ctx.fill();
-
-      // Head
       ctx.beginPath();
       ctx.arc(0, 0, 26, 0, Math.PI * 2);
       ctx.fill();
-
-      // Eyes & happy smile
       ctx.fillStyle = "#0f172a";
       ctx.beginPath();
       ctx.arc(-8, -4, 3, 0, Math.PI * 2);
@@ -597,15 +745,12 @@
       ctx.beginPath();
       ctx.arc(0, 3, 3, 0, Math.PI * 2);
       ctx.fill();
-
       if (blushing) {
         ctx.fillStyle = "rgba(244, 114, 182, 0.55)";
         ctx.beginPath();
         ctx.arc(14, 6, 7, 0, Math.PI * 2);
         ctx.fill();
       }
-
-      // Unlocked Costume Hats
       if (costume === "chef") {
         ctx.fillStyle = "#ffffff";
         ctx.beginPath();
@@ -630,7 +775,6 @@
         ctx.ellipse(0, -24, 20, 9, -0.15, 0, Math.PI * 2);
         ctx.fill();
       }
-
       ctx.restore();
     }
 
@@ -657,10 +801,7 @@
     }
 
     destroy() {
-      if (this._ro) {
-        this._ro.disconnect();
-        this._ro = null;
-      }
+      if (this._ro) { this._ro.disconnect(); this._ro = null; }
       window.removeEventListener("resize", this._onResize);
     }
   }

@@ -11,7 +11,7 @@
   <div class="app">
     <header class="topbar">
       <a id="homeLink" class="back-link" href="../../index.html" aria-label="Back to Arcade">🏠 Arcade</a>
-      <button id="mapBackBtn" class="back-link hidden" type="button" aria-label="Back to Forest Map">🌲 Map</button>
+      <button id="mapBackBtn" class="back-link hidden" type="button" aria-label="Back to Forest">🌲 Forest</button>
       <div class="rewards-row">
         <span class="pill medal-pill" aria-label="Medals">🏅 <span id="medalCount">0</span></span>
         <span class="pill coin-pill" aria-label="Coins">🪙 <span id="coinCount">0</span></span>
@@ -23,19 +23,23 @@
       </div>
     </header>
 
-    <!-- 30-Home Forest Path Map -->
-    <section id="mapScreen" class="map-screen" aria-label="Forest path map">
+    <!-- Navigable 2.5D Forest Exploration Screen -->
+    <section id="mapScreen" class="map-screen" aria-label="Interactive 2.5D forest">
       <div class="costume-bar">
         <span id="catBadge" class="cat-badge" aria-label="Cat Chef">😺</span>
         <div id="costumeList" class="costume-list" aria-label="Cat costumes"></div>
       </div>
 
-      <div id="forestPath" class="forest-path" aria-label="30 Animal Homes"></div>
+      <div class="forest-viewport">
+        <canvas id="forestCanvas" aria-label="Interactive forest path"></canvas>
+        <div class="forest-hud-pill" aria-hidden="true">🐾 Tap path or cottage!</div>
+      </div>
+
       <div class="build-tag">Build __BUILD_ID__</div>
     </section>
 
-    <!-- Tactile Cooking, Fire Control, Chop, Bear Ambush & Puzzle Screen -->
-    <section id="playScreen" class="play-screen hidden" aria-label="Pizza kitchen">
+    <!-- 2.5D Tactile Kitchen, Fire Control, Chop, Bear Ambush & Puzzle Screen -->
+    <section id="playScreen" class="play-screen hidden" aria-label="2.5D Pizza kitchen">
       <div class="order-bar">
         <div id="residentAvatar" class="resident-avatar" aria-hidden="true">🐰</div>
         <div id="orderBubble" class="order-bubble" aria-label="Visual order"></div>
@@ -46,7 +50,7 @@
       </div>
 
       <main class="stage">
-        <canvas id="pizzaCanvas" width="400" height="400" aria-label="Interactive game canvas"></canvas>
+        <canvas id="pizzaCanvas" width="400" height="400" aria-label="Interactive 2.5D kitchen canvas"></canvas>
         <div id="handHint" class="hand-hint" aria-hidden="true">👆</div>
       </main>
 
@@ -55,6 +59,8 @@
   </div>
 
   <script src="engine/campaign.js?b=__BUILD_ID__"></script>
+  <script src="engine/textures.js?b=__BUILD_ID__"></script>
+  <script src="engine/forestWorld.js?b=__BUILD_ID__"></script>
   <script src="engine/state.js?b=__BUILD_ID__"></script>
   <script src="engine/audio.js?b=__BUILD_ID__"></script>
   <script src="engine/renderer.js?b=__BUILD_ID__"></script>
