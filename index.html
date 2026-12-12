@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KidZone Arcade - Fun Games for Kids!</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="logo">
+      <span class="logo-icon">🎮</span>
+      <h1>KidZone Arcade</h1>
+    </div>
+    <nav class="game-nav" aria-label="Games">
+      <button class="nav-btn active" data-game="tetris">🧱 Tetris</button>
+      <button class="nav-btn coming-soon" disabled title="Coming soon!">🐍 Snake (Soon)</button>
+      <button class="nav-btn coming-soon" disabled title="Coming soon!">🃏 Memory (Soon)</button>
+    </nav>
+  </header>
+
+  <main class="main-container">
+    <section id="tetris-section" class="game-card">
+      <div class="game-header">
+        <div>
+          <h2>🧱 Block Drop (Tetris)</h2>
+          <p class="subtitle">Stack the blocks, clear lines, and beat your high score!</p>
+        </div>
+        <button id="sound-toggle" class="icon-btn" aria-label="Toggle sound" title="Toggle Sound">🔊 Sound On</button>
+      </div>
+
+      <div class="tetris-layout">
+        <!-- Left: Game Board -->
+        <div class="board-wrapper">
+          <canvas id="tetris-canvas" width="300" height="600"></canvas>
+          <div id="game-overlay" class="overlay">
+            <div class="overlay-content">
+              <h3 id="overlay-title">Ready to Play?</h3>
+              <p id="overlay-subtitle">Use Arrow keys or the buttons below!</p>
+              <button id="start-btn" class="primary-btn">▶ Start Game</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Info & Controls -->
+        <aside class="side-panel">
+          <div class="stat-box next-box">
+            <h3>Next Block</h3>
+            <canvas id="next-canvas" width="120" height="120"></canvas>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="stat-label">Score</span>
+              <span id="score" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Best</span>
+              <span id="high-score" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Lines</span>
+              <span id="lines" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Level</span>
+              <span id="level" class="stat-value">1</span>
+            </div>
+          </div>
+
+          <div class="action-buttons">
+            <button id="pause-btn" class="secondary-btn" disabled>⏸ Pause</button>
+            <button id="restart-btn" class="secondary-btn">🔄 Restart</button>
+          </div>
+
+          <div class="controls-help">
+            <h4>How to Play</h4>
+            <ul>
+              <li>⬅️ ➡️ Move left / right</li>
+              <li>⬆️ Rotate block</li>
+              <li>⬇️ Soft drop</li>
+              <li><strong>Space</strong> Hard drop</li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Kid-friendly Touch / Click Controls -->
+      <div class="touch-controls" aria-label="On-screen game controls">
+        <button id="btn-left" class="ctrl-btn" aria-label="Move Left">⬅️</button>
+        <button id="btn-rotate" class="ctrl-btn" aria-label="Rotate">🔄</button>
+        <button id="btn-down" class="ctrl-btn" aria-label="Move Down">⬇️</button>
+        <button id="btn-right" class="ctrl-btn" aria-label="Move Right">➡️</button>
+        <button id="btn-drop" class="ctrl-btn drop-btn" aria-label="Hard Drop">⚡ Drop</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>Made for fun! More games coming soon to KidZone Arcade.</p>
+  </footer>
+
+  <script src="tetris.js"></script>
+</body>
+</html>
