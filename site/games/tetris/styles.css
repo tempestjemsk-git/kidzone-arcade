@@ -28,12 +28,14 @@ html, body {
 
 .app {
   height: 100dvh;
-  max-width: 900px;
+  width: 100%;
+  max-width: 480px;
   margin: 0 auto;
   padding: 0.5rem 0.75rem env(safe-area-inset-bottom, 0.5rem);
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
+  overflow: hidden;
 }
 
 .topbar {
@@ -131,10 +133,12 @@ html, body {
 }
 
 #board {
-  height: 100%;
   width: auto;
+  height: 100%;
   max-width: 100%;
+  max-height: 100%;
   aspect-ratio: 1 / 2;
+  object-fit: contain;
   background: #0b1120;
   border: 3px solid rgba(56, 189, 248, 0.4);
   border-radius: 14px;
@@ -256,10 +260,14 @@ html, body {
 }
 
 /* Landscape phones, tablets, and desktops */
-@media (min-width: 700px), (orientation: landscape) and (max-height: 540px) {
+@media (min-width: 720px), (orientation: landscape) and (max-height: 540px) {
+  .app {
+    max-width: 860px;
+  }
+
   .play-layout {
     display: grid;
-    grid-template-columns: 160px 1fr 220px;
+    grid-template-columns: 150px minmax(0, 1fr) 210px;
     align-items: center;
     gap: 1rem;
   }

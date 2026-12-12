@@ -1,161 +1,155 @@
-(() => {
+// Main coordinator wiring PizzaStateMachine, PizzaRenderer, PizzaAudio, Pointer Events & UI
+(function (root) {
+  const { CX, CY, STAGES, STAGE_ORDER, TOPPINGS, PizzaStateMachine } = root.PizzaCore;
+  const PizzaAudio = root.PizzaAudio;
+  const PizzaRenderer = root.PizzaRenderer;
+
   const canvas = document.getElementById("pizzaCanvas");
-  const ctx = canvas.getContext("2d");
   const tray = document.getElementById("tray");
   const progressFill = document.getElementById("progressFill");
   const handHint = document.getElementById("handHint");
-  const ovenGlow = document.getElementById("ovenGlow");
-  const confettiLayer = document.getElementById("confettiLayer");
   const soundBtn = document.getElementById("soundBtn");
+  const musicBtn = document.getElementById("musicBtn");
   const restartBtn = document.getElementById("restartBtn");
+  const stageBadge = document.getElementById("stageBadge");
   const stepDots = Array.from(document.querySelectorAll(".step-dot"));
 
-  const CX = canvas.width / 2;
-  const CY = canvas.height / 2;
+  const state = new PizzaStateMachine();
+  const audio = new PizzaAudio();
+  const renderer = new PizzaRenderer(canvas);
 
-  let soundEnabled = true;
-  let audioCtx = null;
+  let activePointerId = null;
+  let lastWorldPos = null;
+  let draggingToppingId = null;
+  let dragGhostEl = null;
+  let rafId = null;
+  let lastFrameMs = performance.now();
+  let lastRenderedStage = null;
 
-  function playSound(freq, duration = 0.08, type = "sine") {
-    if (!soundEnabled) return;
-    try {
-      if (!audioCtx) {
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      }
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = type;
-      osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + duration);
-    } catch {
-      // Ignore audio errors
+  const STAGE_ICONS = {
+    [STAGES.DOUGH]: "🫓",
+    [STAGES.SAUCE]: "🍅",
+    [STAGES.TOPPINGS]: "🍄",
+    [STAGES.CHEESE]: "🧀",
+    [STAGES.BAKING]: "🔥",
+    [STAGES.FINISHED]: "🎉",
+  };
+
+  const TOPPING_SVGS = {
+    pepperoni: '<svg viewBox="0 0 32 32" width="28" height="28"><circle cx="16" cy="16" r="13" fill="#b92b27"/><circle cx="12" cy="12" r="2.2" fill="#f4a29e"/><circle cx="20" cy="18" r="2" fill="#f4a29e"/><circle cx="14" cy="21" r="1.8" fill="#f4a29e"/></svg>',
+    mushroom: '<svg viewBox="0 0 32 32" width="28" height="28"><rect x="12" y="15" width="8" height="12" rx="3" fill="#e7d8c3"/><path d="M4 17a12 12 0 0 1 24 0Z" fill="#a68a6d"/></svg>',
+    olive: '<svg viewBox="0 0 32 32" width="28" height="28"><circle cx="16" cy="16" r="9" fill="none" stroke="#1f242d" stroke-width="5.5"/></svg>',
+    pineapple: '<svg viewBox="0 0 32 32" width="28" height="28"><polygon points="6,24 26,24 20,7 10,9" fill="#facc15"/></svg>',
+    pepper: '<svg viewBox="0 0 32 32" width="28" height="28"><circle cx="16" cy="16" r="10" fill="none" stroke="#16a34a" stroke-width="4.5" stroke-dasharray="48 14"/></svg>',
+    corn: '<svg viewBox="0 0 32 32" width="28" height="28"><ellipse cx="12" cy="16" rx="6" ry="5" fill="#fde047"/><ellipse cx="21" cy="18" rx="6" ry="5" fill="#facc15"/></svg>',
+  };
+
+  function syncMuteButtons() {
+    soundBtn.textContent = audio.muted ? "🔇" : "🔊";
+    soundBtn.setAttribute("aria-pressed", String(audio.muted));
+    if (musicBtn) {
+      musicBtn.textContent = audio.musicEnabled ? "🎵" : "🎶";
+      musicBtn.classList.toggle("active", audio.musicEnabled && !audio.muted);
     }
   }
 
-  function playFanfare() {
-    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-      setTimeout(() => playSound(f, 0.18, "triangle"), i * 110);
-    });
+  function updateProgressBar() {
+    let pct = 0;
+    if (state.stage === STAGES.DOUGH) pct = state.doughProgress;
+    else if (state.stage === STAGES.SAUCE) pct = state.sauceProgress;
+    else if (state.stage === STAGES.TOPPINGS) pct = Math.min(100, state.toppings.length * 25);
+    else if (state.stage === STAGES.CHEESE) pct = state.cheeseProgress;
+    else pct = 100;
+    progressFill.style.width = `${Math.round(pct)}%`;
   }
 
-  const TOPPINGS = [
-    { id: "pepperoni", label: "Pepperoni", emoji: "🍕" },
-    { id: "mushroom", label: "Mushroom", emoji: "🍄" },
-    { id: "olive", label: "Olives", emoji: "🫒" },
-    { id: "pineapple", label: "Pineapple", emoji: "🍍" },
-    { id: "pepper", label: "Pepper", emoji: "🫑" },
-    { id: "corn", label: "Corn", emoji: "🌽" },
-  ];
-
-  const state = {
-    step: 0, // 0: dough, 1: sauce, 2: toppings, 3: cheese, 4: bake, 5: finish
-    doughProgress: 0, // 0..100
-    sauceSpots: [], // { x, y, r }
-    selectedTopping: TOPPINGS[0],
-    toppings: [], // { emoji, x, y }
-    cheeseParticles: [], // { x, y, vx, vy, size }
-    cheeseProgress: 0, // 0..100
-    baked: false,
-    isPointerDown: false,
-    lastPointer: null,
-  };
-
-  function resetGame() {
-    state.step = 0;
-    state.doughProgress = 0;
-    state.sauceSpots = [];
-    state.selectedTopping = TOPPINGS[0];
-    state.toppings = [];
-    state.cheeseParticles = [];
-    state.cheeseProgress = 0;
-    state.baked = false;
-    state.isPointerDown = false;
-    state.lastPointer = null;
-    ovenGlow.classList.add("hidden");
-    confettiLayer.innerHTML = "";
-    updateUI();
-    draw();
-  }
-
-  function setProgress(pct) {
-    progressFill.style.width = `${Math.min(100, Math.max(0, pct))}%`;
-  }
-
-  function updateUI() {
-    stepDots.forEach((dot, idx) => {
-      dot.classList.toggle("active", idx === state.step);
-      dot.classList.toggle("done", idx < state.step);
+  function syncStageUI(forceRebuildTray = false) {
+    const idx = state.getStageIndex();
+    stepDots.forEach((dot, i) => {
+      dot.classList.toggle("active", i === idx);
+      dot.classList.toggle("done", i < idx);
     });
 
+    if (stageBadge) {
+      stageBadge.textContent = STAGE_ICONS[state.stage] || "🍕";
+    }
+
+    updateProgressBar();
+
+    const showHint =
+      state.stage === STAGES.DOUGH ||
+      state.stage === STAGES.SAUCE ||
+      state.stage === STAGES.CHEESE;
+    handHint.classList.toggle("hidden", !showHint);
+    handHint.dataset.mode = state.stage;
+
+    if (!forceRebuildTray && lastRenderedStage === state.stage) return;
+    lastRenderedStage = state.stage;
+    rebuildTray();
+  }
+
+  function rebuildTray() {
     tray.innerHTML = "";
-    handHint.classList.remove("hidden");
 
-    if (state.step === 0) {
-      setProgress(state.doughProgress);
-    } else if (state.step === 1) {
-      setProgress((state.sauceSpots.length / 26) * 100);
-    } else if (state.step === 2) {
-      handHint.classList.add("hidden");
-      setProgress(Math.min(100, state.toppings.length * 20));
+    if (state.stage === STAGES.DOUGH) {
+      tray.appendChild(makeVisualCue("🫓", "Squish & Stretch!"));
+    } else if (state.stage === STAGES.SAUCE) {
+      tray.appendChild(makeVisualCue("🍅", "Spread Sauce!"));
+    } else if (state.stage === STAGES.TOPPINGS) {
       TOPPINGS.forEach((t) => {
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = `ing-btn${state.selectedTopping.id === t.id ? " selected" : ""}`;
-        btn.innerHTML = `<span class="ing-emoji">${t.emoji}</span><span>${t.label}</span>`;
-        btn.draggable = true;
-        btn.addEventListener("click", () => {
-          state.selectedTopping = t;
-          playSound(360, 0.06);
-          updateUI();
-        });
-        btn.addEventListener("dragstart", (e) => {
-          state.selectedTopping = t;
-          e.dataTransfer.setData("text/plain", t.emoji);
+        btn.className = `ing-btn${state.selectedToppingId === t.id ? " selected" : ""}`;
+        btn.dataset.topping = t.id;
+        btn.innerHTML = `${TOPPING_SVGS[t.id] || ""}<span>${t.label}</span>`;
+        btn.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          audio.unlock();
+          state.selectTopping(t.id);
+          audio.playPop();
+          rebuildTray();
+          startTrayDrag(e, t);
         });
         tray.appendChild(btn);
       });
 
       if (state.toppings.length > 0) {
-        const cheeseBtn = document.createElement("button");
-        cheeseBtn.type = "button";
-        cheeseBtn.className = "big-action-btn";
-        cheeseBtn.textContent = "Add Cheese! 🧀";
-        cheeseBtn.addEventListener("click", () => {
-          state.step = 3;
-          playSound(493.88, 0.1);
-          updateUI();
-          draw();
+        const nextBtn = document.createElement("button");
+        nextBtn.type = "button";
+        nextBtn.className = "big-action-btn pulse";
+        nextBtn.textContent = "Cheese! 🧀";
+        nextBtn.addEventListener("click", () => {
+          if (state.proceedToCheese()) {
+            audio.playStageChime();
+            syncStageUI(true);
+          }
         });
-        tray.appendChild(cheeseBtn);
+        tray.appendChild(nextBtn);
       }
-    } else if (state.step === 3) {
-      setProgress(state.cheeseProgress);
-      const hintBadge = document.createElement("div");
-      hintBadge.className = "ing-btn selected";
-      hintBadge.innerHTML = `<span class="ing-emoji">🧀</span><span>Shake!</span>`;
-      tray.appendChild(hintBadge);
-    } else if (state.step === 4) {
-      handHint.classList.add("hidden");
-      setProgress(100);
-      const bakeBtn = document.createElement("button");
-      bakeBtn.type = "button";
-      bakeBtn.className = "big-action-btn";
-      bakeBtn.textContent = "Bake Pizza! 🔥";
-      bakeBtn.addEventListener("click", startBaking);
-      tray.appendChild(bakeBtn);
-    } else if (state.step === 5) {
-      handHint.classList.add("hidden");
-      setProgress(100);
+    } else if (state.stage === STAGES.CHEESE) {
+      tray.appendChild(makeVisualCue("🧀", "Shake Over Pizza!"));
+    } else if (state.stage === STAGES.BAKING) {
+      if (state.bakingTime === 0) {
+        const bakeBtn = document.createElement("button");
+        bakeBtn.type = "button";
+        bakeBtn.className = "big-action-btn pulse";
+        bakeBtn.textContent = "Bake! 🔥";
+        bakeBtn.addEventListener("click", () => {
+          if (state.startBaking()) {
+            audio.playBakeStart();
+            rebuildTray();
+          }
+        });
+        tray.appendChild(bakeBtn);
+      } else {
+        tray.appendChild(makeVisualCue("🔥", "Baking..."));
+      }
+    } else if (state.stage === STAGES.FINISHED) {
       const againBtn = document.createElement("button");
       againBtn.type = "button";
       againBtn.className = "big-action-btn green";
       againBtn.textContent = "Play Again 🔄";
-      againBtn.addEventListener("click", resetGame);
+      againBtn.addEventListener("click", handleRestart);
 
       const homeLink = document.createElement("a");
       homeLink.className = "big-action-btn blue";
@@ -167,183 +161,230 @@
     }
   }
 
-  function startBaking() {
-    tray.innerHTML = "";
-    ovenGlow.classList.remove("hidden");
-    playSound(220, 0.25, "triangle");
-    setTimeout(() => {
-      ovenGlow.classList.add("hidden");
-      state.baked = true;
-      state.step = 5;
-      draw();
-      playFanfare();
-      launchConfetti();
-      updateUI();
-    }, 1500);
+  function makeVisualCue(icon, label) {
+    const pill = document.createElement("div");
+    pill.className = "cue-pill";
+    pill.innerHTML = `<span class="cue-icon">${icon}</span><span>${label}</span>`;
+    return pill;
   }
 
-  function launchConfetti() {
-    confettiLayer.innerHTML = "";
-    const icons = ["🎉", "🍕", "⭐", "🎈", "✨"];
-    for (let i = 0; i < 20; i++) {
-      const el = document.createElement("span");
-      el.className = "confetti";
-      el.textContent = icons[i % icons.length];
-      el.style.left = `${Math.random() * 90}%`;
-      el.style.animationDelay = `${Math.random() * 0.4}s`;
-      confettiLayer.appendChild(el);
-    }
+  function startTrayDrag(e, topping) {
+    draggingToppingId = topping.id;
+    if (dragGhostEl) dragGhostEl.remove();
+    dragGhostEl = document.createElement("div");
+    dragGhostEl.className = "drag-ghost";
+    dragGhostEl.style.background = topping.color;
+    dragGhostEl.style.left = `${e.clientX}px`;
+    dragGhostEl.style.top = `${e.clientY}px`;
+    document.body.appendChild(dragGhostEl);
   }
 
-  function draw() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    // Plate shadow
-    ctx.fillStyle = "rgba(0,0,0,0.08)";
-    ctx.beginPath();
-    ctx.arc(CX, CY + 6, 152, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Dough radius grows from 78 to 145 as kneaded
-    const doughRadius = 78 + (state.doughProgress / 100) * 67;
-    ctx.fillStyle = state.baked ? "#b45309" : "#d99b52";
-    ctx.beginPath();
-    ctx.arc(CX, CY, doughRadius, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = state.baked ? "#f59e0b" : "#f3c68f";
-    ctx.beginPath();
-    ctx.arc(CX, CY, Math.max(60, doughRadius - 18), 0, Math.PI * 2);
-    ctx.fill();
-
-    // Sauce spots
-    ctx.fillStyle = "#ef4444";
-    state.sauceSpots.forEach((s) => {
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    // Toppings
-    ctx.font = "30px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    state.toppings.forEach((t) => {
-      ctx.fillText(t.emoji, t.x, t.y);
-    });
-
-    // Cheese particles
-    ctx.fillStyle = state.baked ? "#fde047" : "#fef08a";
-    state.cheeseParticles.forEach((c) => {
-      ctx.beginPath();
-      ctx.roundRect(c.x - c.size / 2, c.y - 2, c.size, 4, 2);
-      ctx.fill();
-    });
-  }
-
-  function getCanvasPos(e) {
-    const rect = canvas.getBoundingClientRect();
-    return {
-      x: ((e.clientX - rect.left) / rect.width) * canvas.width,
-      y: ((e.clientY - rect.top) / rect.height) * canvas.height,
-    };
-  }
-
-  function handleInteraction(pos) {
-    const dist = Math.hypot(pos.x - CX, pos.y - CY);
-    if (dist > 148) return;
-
-    if (state.step === 0) {
-      state.doughProgress = Math.min(100, state.doughProgress + 7);
-      playSound(240 + state.doughProgress, 0.05);
-      setProgress(state.doughProgress);
-      draw();
-      if (state.doughProgress >= 100) {
-        state.step = 1;
-        playSound(523.25, 0.12, "triangle");
-        updateUI();
-      }
-    } else if (state.step === 1) {
-      if (dist <= 118) {
-        state.sauceSpots.push({ x: pos.x, y: pos.y, r: 22 });
-        playSound(320 + Math.random() * 60, 0.04);
-        setProgress((state.sauceSpots.length / 26) * 100);
-        draw();
-        if (state.sauceSpots.length >= 26) {
-          state.step = 2;
-          playSound(587.33, 0.12, "triangle");
-          updateUI();
+  function clearTrayDrag(e) {
+    if (!draggingToppingId) return;
+    if (e && state.stage === STAGES.TOPPINGS) {
+      const rect = canvas.getBoundingClientRect();
+      if (
+        e.clientX >= rect.left &&
+        e.clientX <= rect.right &&
+        e.clientY >= rect.top &&
+        e.clientY <= rect.bottom
+      ) {
+        const pos = renderer.toWorldPos(e.clientX, e.clientY);
+        if (state.placeToppingAt(pos.x, pos.y, draggingToppingId)) {
+          audio.playPop();
+          rebuildTray();
+          updateProgressBar();
         }
       }
-    } else if (state.step === 3) {
-      for (let i = 0; i < 4; i++) {
-        state.cheeseParticles.push({
-          x: pos.x + (Math.random() - 0.5) * 44,
-          y: pos.y + (Math.random() - 0.5) * 44,
-          size: 8 + Math.random() * 6,
-        });
+    }
+    draggingToppingId = null;
+    if (dragGhostEl) {
+      dragGhostEl.remove();
+      dragGhostEl = null;
+    }
+  }
+
+  function handleCanvasInteraction(pos, dx = 0, dy = 0, isTap = false) {
+    if (state.stage === STAGES.DOUGH) {
+      const res = state.kneadAt(pos.x, pos.y, isTap ? 1.5 : 0.7);
+      if (res) {
+        audio.playKnead(state.doughProgress);
+        updateProgressBar();
+        if (res === "stage-complete") {
+          audio.playStageChime();
+          syncStageUI(true);
+        }
       }
-      state.cheeseProgress = Math.min(100, state.cheeseProgress + 5);
-      playSound(460 + Math.random() * 100, 0.04);
-      setProgress(state.cheeseProgress);
-      draw();
-      if (state.cheeseProgress >= 100) {
-        state.step = 4;
-        playSound(659.25, 0.14, "triangle");
-        updateUI();
+    } else if (state.stage === STAGES.SAUCE) {
+      const res = state.spreadSauceAt(pos.x, pos.y);
+      if (res) {
+        audio.playSauce();
+        updateProgressBar();
+        if (res === "stage-complete") {
+          audio.playStageChime();
+          syncStageUI(true);
+        }
+      }
+    } else if (state.stage === STAGES.TOPPINGS && isTap) {
+      if (state.placeToppingAt(pos.x, pos.y)) {
+        audio.playPop();
+        rebuildTray();
+        updateProgressBar();
+      }
+    } else if (state.stage === STAGES.CHEESE) {
+      const res = isTap ? state.sprinkleTapAt(pos.x, pos.y) : state.moveShaker(pos.x, pos.y, dx, dy);
+      if (res) {
+        audio.playShake();
+        updateProgressBar();
+        if (res === "stage-complete") {
+          audio.playStageChime();
+          syncStageUI(true);
+        }
+      }
+    } else if (state.stage === STAGES.BAKING && state.bakingTime === 0 && isTap) {
+      if (state.startBaking()) {
+        audio.playBakeStart();
+        rebuildTray();
       }
     }
   }
 
-  canvas.addEventListener("pointerdown", (e) => {
+  function onCanvasPointerDown(e) {
     e.preventDefault();
-    state.isPointerDown = true;
-    const pos = getCanvasPos(e);
-    state.lastPointer = pos;
-    if (state.step === 2) {
-      if (Math.hypot(pos.x - CX, pos.y - CY) <= 115) {
-        state.toppings.push({ emoji: state.selectedTopping.emoji, x: pos.x, y: pos.y });
-        playSound(440 + Math.random() * 140, 0.07);
-        draw();
-        updateUI();
+    audio.unlock();
+    if (activePointerId !== null) return; // Ignore secondary multi-touch fingers cleanly
+    activePointerId = e.pointerId;
+    if (canvas.setPointerCapture) {
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore capture failure
       }
+    }
+    const pos = renderer.toWorldPos(e.clientX, e.clientY);
+    lastWorldPos = pos;
+    if (state.stage === STAGES.CHEESE) {
+      state.shaker.grabbed = true;
+    }
+    handleCanvasInteraction(pos, 0, 0, true);
+  }
+
+  function onCanvasPointerMove(e) {
+    if (e.pointerId !== activePointerId) return;
+    const pos = renderer.toWorldPos(e.clientX, e.clientY);
+    const dx = lastWorldPos ? pos.x - lastWorldPos.x : 0;
+    const dy = lastWorldPos ? pos.y - lastWorldPos.y : 0;
+    if (Math.hypot(dx, dy) >= 6) {
+      lastWorldPos = pos;
+      handleCanvasInteraction(pos, dx, dy, false);
+    }
+  }
+
+  function onCanvasPointerEnd(e) {
+    if (e.pointerId !== activePointerId) return;
+    activePointerId = null;
+    lastWorldPos = null;
+    state.shaker.grabbed = false;
+    if (canvas.releasePointerCapture) {
+      try {
+        canvas.releasePointerCapture(e.pointerId);
+      } catch {
+        // Ignore release failure
+      }
+    }
+  }
+
+  function onWindowPointerMove(e) {
+    if (draggingToppingId && dragGhostEl) {
+      dragGhostEl.style.left = `${e.clientX}px`;
+      dragGhostEl.style.top = `${e.clientY}px`;
+    }
+  }
+
+  function onWindowPointerUp(e) {
+    clearTrayDrag(e);
+  }
+
+  function handleRestart() {
+    activePointerId = null;
+    lastWorldPos = null;
+    clearTrayDrag(null);
+    state.reset();
+    lastRenderedStage = null;
+    audio.playPop();
+    syncStageUI(true);
+  }
+
+  function onVisibilityChange() {
+    if (document.hidden) {
+      activePointerId = null;
+      lastWorldPos = null;
+      state.shaker.grabbed = false;
+      clearTrayDrag(null);
     } else {
-      handleInteraction(pos);
+      lastFrameMs = performance.now();
     }
-  });
+  }
 
-  canvas.addEventListener("pointermove", (e) => {
-    if (!state.isPointerDown) return;
-    const pos = getCanvasPos(e);
-    if (state.lastPointer && Math.hypot(pos.x - state.lastPointer.x, pos.y - state.lastPointer.y) > 10) {
-      state.lastPointer = pos;
-      handleInteraction(pos);
+  function loop(nowMs) {
+    const dt = (nowMs - lastFrameMs) / 1000;
+    lastFrameMs = nowMs;
+
+    const event = state.step(dt);
+    if (event === "baked") {
+      audio.playFanfare();
+      syncStageUI(true);
     }
-  });
 
-  window.addEventListener("pointerup", () => {
-    state.isPointerDown = false;
-  });
+    renderer.render(state, nowMs / 1000, lastWorldPos);
+    rafId = requestAnimationFrame(loop);
+  }
 
-  canvas.addEventListener("dragover", (e) => e.preventDefault());
-  canvas.addEventListener("drop", (e) => {
-    e.preventDefault();
-    if (state.step !== 2) return;
-    const emoji = e.dataTransfer.getData("text/plain") || state.selectedTopping.emoji;
-    const pos = getCanvasPos(e);
-    if (Math.hypot(pos.x - CX, pos.y - CY) <= 115) {
-      state.toppings.push({ emoji, x: pos.x, y: pos.y });
-      playSound(440 + Math.random() * 140, 0.07);
-      draw();
-      updateUI();
-    }
-  });
+  canvas.addEventListener("pointerdown", onCanvasPointerDown);
+  canvas.addEventListener("pointermove", onCanvasPointerMove);
+  canvas.addEventListener("pointerup", onCanvasPointerEnd);
+  canvas.addEventListener("pointercancel", onCanvasPointerEnd);
+
+  window.addEventListener("pointermove", onWindowPointerMove);
+  window.addEventListener("pointerup", onWindowPointerUp);
+  window.addEventListener("pointercancel", onWindowPointerUp);
+  document.addEventListener("visibilitychange", onVisibilityChange);
 
   soundBtn.addEventListener("click", () => {
-    soundEnabled = !soundEnabled;
-    soundBtn.textContent = soundEnabled ? "🔊" : "🔇";
+    audio.toggleMute();
+    syncMuteButtons();
   });
-  restartBtn.addEventListener("click", resetGame);
 
-  resetGame();
-})();
+  if (musicBtn) {
+    musicBtn.addEventListener("click", () => {
+      audio.toggleMusic();
+      syncMuteButtons();
+    });
+  }
+
+  restartBtn.addEventListener("click", handleRestart);
+
+  // Expose minimal read-only state hook for automated QA verification
+  root.__PIZZA_DEBUG__ = {
+    getStage: () => state.stage,
+    getState: () => state,
+  };
+
+  syncMuteButtons();
+  syncStageUI(true);
+  rafId = requestAnimationFrame(loop);
+
+  window.addEventListener("pagehide", () => {
+    if (rafId) cancelAnimationFrame(rafId);
+    canvas.removeEventListener("pointerdown", onCanvasPointerDown);
+    canvas.removeEventListener("pointermove", onCanvasPointerMove);
+    canvas.removeEventListener("pointerup", onCanvasPointerEnd);
+    canvas.removeEventListener("pointercancel", onCanvasPointerEnd);
+    window.removeEventListener("pointermove", onWindowPointerMove);
+    window.removeEventListener("pointerup", onWindowPointerUp);
+    window.removeEventListener("pointercancel", onWindowPointerUp);
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+    renderer.destroy();
+    audio.destroy();
+  });
+}(typeof self !== "undefined" ? self : this));

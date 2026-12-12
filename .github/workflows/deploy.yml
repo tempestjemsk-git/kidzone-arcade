@@ -1,4 +1,4 @@
-name: Deploy MyGames to Ubuntu VPS
+name: Deploy KidZone Arcade to Ubuntu VPS
 
 on:
   push:
@@ -23,7 +23,7 @@ jobs:
         run: |
           tar -czf - docker-compose.yml nginx.conf site | \
             ssh -i ~/.ssh/deploy_key deploy@162.33.177.142 \
-            "tar -xzf - -C /opt/mygames && cd /opt/mygames && docker compose up -d --remove-orphans"
+            "rm -rf /opt/mygames/site && tar -xzf - -C /opt/mygames && cd /opt/mygames && docker compose up -d --remove-orphans && docker compose exec -T web nginx -s reload"
 
       - name: Verify server health
         run: |

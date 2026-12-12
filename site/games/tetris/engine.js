@@ -42,14 +42,24 @@
   const restartBtn = document.getElementById("restartBtn");
   const soundBtn = document.getElementById("soundBtn");
 
-  let soundEnabled = true;
+  const MUTE_KEY = "kidzone_tetris_muted";
+  let soundEnabled = localStorage.getItem(MUTE_KEY) !== "1";
   let audioCtx = null;
+
+  function syncSoundBtn() {
+    soundBtn.textContent = soundEnabled ? "🔊" : "🔇";
+    soundBtn.setAttribute("aria-pressed", String(!soundEnabled));
+  }
+  syncSoundBtn();
 
   function playTone(freq, duration = 0.07, type = "sine") {
     if (!soundEnabled) return;
     try {
       if (!audioCtx) {
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
       }
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
@@ -307,14 +317,20 @@
     }
   }
 
-  // Press-and-hold helper for movement buttons
+  // Press-and-hold helper for movement buttons with pointer capture
   function bindHoldButton(id, action, intervalMs = 95) {
     const el = document.getElementById(id);
     let timer = null;
     let repeat = null;
+    let activeId = null;
 
     const start = (e) => {
       e.preventDefault();
+      if (activeId !== null) return;
+      activeId = e.pointerId;
+      if (el.setPointerCapture) {
+        try { el.setPointerCapture(e.pointerId); } catch {}
+      }
       el.classList.add("pressed");
       action();
       clearTimeout(timer);
@@ -324,7 +340,9 @@
       }, 210);
     };
 
-    const stop = () => {
+    const stop = (e) => {
+      if (e && activeId !== null && e.pointerId !== activeId) return;
+      activeId = null;
       el.classList.remove("pressed");
       clearTimeout(timer);
       clearInterval(repeat);
@@ -333,7 +351,6 @@
     el.addEventListener("pointerdown", start);
     el.addEventListener("pointerup", stop);
     el.addEventListener("pointercancel", stop);
-    el.addEventListener("pointerleave", stop);
   }
 
   bindHoldButton("btnLeft", () => move(-1));
@@ -359,7 +376,8 @@
 
   soundBtn.addEventListener("click", () => {
     soundEnabled = !soundEnabled;
-    soundBtn.textContent = soundEnabled ? "🔊" : "🔇";
+    localStorage.setItem(MUTE_KEY, soundEnabled ? "0" : "1");
+    syncSoundBtn();
   });
 
   document.addEventListener("keydown", (e) => {
@@ -374,8 +392,16 @@
     else if (e.key.toLowerCase() === "r") resetGame();
   });
 
+  let rafId = null;
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      lastTime = performance.now();
+    }
+  });
+
   function update(time = 0) {
-    const delta = time - lastTime;
+    const delta = Math.min(100, Math.max(0, time - lastTime));
     lastTime = time;
     if (!paused && !gameOver) {
       dropCounter += delta;
@@ -385,10 +411,14 @@
       }
     }
     drawBoard();
-    requestAnimationFrame(update);
+    rafId = requestAnimationFrame(update);
   }
+
+  window.addEventListener("pagehide", () => {
+    if (rafId) cancelAnimationFrame(rafId);
+  });
 
   drawNext();
   updateHud();
-  requestAnimationFrame(update);
+  rafId = requestAnimationFrame(update);
 })();

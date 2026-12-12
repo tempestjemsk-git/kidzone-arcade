@@ -4,42 +4,49 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Pizza Party &bull; KidZone Arcade</title>
+  <link rel="icon" type="image/svg+xml" href="../../assets/card-pizza.svg" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="app">
     <header class="topbar">
       <a class="back-link" href="../../index.html" aria-label="Back to Arcade">🏠 Arcade</a>
-      <h1>🍕 Pizza Party</h1>
+      <h1><span id="stageBadge" aria-hidden="true">🫓</span> Pizza Party</h1>
       <div class="top-actions">
+        <button id="musicBtn" class="icon-btn" type="button" aria-label="Toggle Music">🎶</button>
         <button id="soundBtn" class="icon-btn" type="button" aria-label="Toggle Sound">🔊</button>
         <button id="restartBtn" class="icon-btn" type="button" aria-label="Restart Pizza">🔄</button>
       </div>
     </header>
 
-    <nav class="steps-bar" aria-label="Pizza progress">
-      <span class="step-dot active" data-step="0">🫓</span>
-      <span class="step-dot" data-step="1">🍅</span>
-      <span class="step-dot" data-step="2">🍄</span>
-      <span class="step-dot" data-step="3">🧀</span>
-      <span class="step-dot" data-step="4">🔥</span>
-      <span class="step-dot" data-step="5">🎉</span>
-    </nav>
+    <div class="game-shell">
+      <div class="status-col">
+        <nav class="steps-bar" aria-label="Pizza stages">
+          <span class="step-dot active" data-step="0" aria-label="Dough">🫓</span>
+          <span class="step-dot" data-step="1" aria-label="Sauce">🍅</span>
+          <span class="step-dot" data-step="2" aria-label="Toppings">🍄</span>
+          <span class="step-dot" data-step="3" aria-label="Cheese">🧀</span>
+          <span class="step-dot" data-step="4" aria-label="Bake">🔥</span>
+          <span class="step-dot" data-step="5" aria-label="Enjoy">🎉</span>
+        </nav>
 
-    <div class="progress-wrap" aria-hidden="true">
-      <div id="progressFill" class="progress-fill"></div>
+        <div class="progress-wrap" aria-hidden="true">
+          <div id="progressFill" class="progress-fill"></div>
+        </div>
+      </div>
+
+      <main class="stage">
+        <canvas id="pizzaCanvas" width="400" height="400" aria-label="Interactive pizza board"></canvas>
+        <div id="handHint" class="hand-hint" aria-hidden="true">👆</div>
+      </main>
+
+      <section id="tray" class="tray" aria-label="Ingredients and actions"></section>
     </div>
-
-    <main class="stage">
-      <div id="ovenGlow" class="oven-glow hidden"></div>
-      <canvas id="pizzaCanvas" width="340" height="340" aria-label="Interactive pizza"></canvas>
-      <div id="handHint" class="hand-hint" aria-hidden="true">👆</div>
-      <div id="confettiLayer" class="confetti-layer" aria-hidden="true"></div>
-    </main>
-
-    <section id="tray" class="tray" aria-label="Ingredients and actions"></section>
   </div>
 
+  <script src="engine/state.js"></script>
+  <script src="engine/audio.js"></script>
+  <script src="engine/renderer.js"></script>
   <script src="engine/pizzaEngine.js"></script>
 </body>
 </html>
