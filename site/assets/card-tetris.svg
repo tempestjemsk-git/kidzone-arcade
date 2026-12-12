@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" fill="none">
+  <rect width="320" height="200" fill="#17223b"/>
+  <g opacity="0.14" stroke="#94a3b8" stroke-width="1">
+    <path d="M40 0V200M80 0V200M120 0V200M160 0V200M200 0V200M240 0V200M280 0V200"/>
+    <path d="M0 40H320M0 80H320M0 120H320M0 160H320"/>
+  </g>
+  <!-- T-piece -->
+  <rect x="124" y="44" width="32" height="32" rx="7" fill="#a855f7"/>
+  <rect x="92" y="76" width="32" height="32" rx="7" fill="#a855f7"/>
+  <rect x="124" y="76" width="32" height="32" rx="7" fill="#a855f7"/>
+  <rect x="156" y="76" width="32" height="32" rx="7" fill="#a855f7"/>
+  <!-- L-piece -->
+  <rect x="60" y="132" width="32" height="32" rx="7" fill="#f2b830"/>
+  <rect x="92" y="132" width="32" height="32" rx="7" fill="#f2b830"/>
+  <rect x="124" y="132" width="32" height="32" rx="7" fill="#f2b830"/>
+  <rect x="124" y="100" width="32" height="32" rx="7" fill="#f2b830"/>
+  <!-- I-piece -->
+  <rect x="196" y="132" width="32" height="32" rx="7" fill="#22d3ee"/>
+  <rect x="228" y="132" width="32" height="32" rx="7" fill="#22d3ee"/>
+  <rect x="260" y="132" width="32" height="32" rx="7" fill="#22d3ee"/>
+  <!-- Square -->
+  <rect x="196" y="52" width="28" height="28" rx="6" fill="#2b9e8f"/>
+  <rect x="224" y="52" width="28" height="28" rx="6" fill="#2b9e8f"/>
+  <rect x="196" y="80" width="28" height="28" rx="6" fill="#2b9e8f"/>
+  <rect x="224" y="80" width="28" height="28" rx="6" fill="#2b9e8f"/>
+</svg>

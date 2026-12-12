@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" fill="none">
+  <rect width="320" height="200" fill="#fdecc8"/>
+  <!-- Wooden peel -->
+  <rect x="24" y="92" width="56" height="18" rx="9" fill="#c2854c"/>
+  <circle cx="164" cy="100" r="76" fill="#d99b52"/>
+  <!-- Crust -->
+  <circle cx="164" cy="100" r="68" fill="#e6a95c"/>
+  <!-- Sauce -->
+  <circle cx="164" cy="100" r="56" fill="#e85d44"/>
+  <!-- Cheese -->
+  <circle cx="164" cy="100" r="50" fill="#fbd35a"/>
+  <!-- Pepperoni -->
+  <circle cx="142" cy="78" r="10" fill="#c93b2b"/>
+  <circle cx="186" cy="82" r="10" fill="#c93b2b"/>
+  <circle cx="164" cy="118" r="10" fill="#c93b2b"/>
+  <circle cx="134" cy="112" r="9" fill="#c93b2b"/>
+  <circle cx="192" cy="114" r="9" fill="#c93b2b"/>
+  <!-- Basil leaves -->
+  <ellipse cx="164" cy="86" rx="9" ry="5" transform="rotate(-25 164 86)" fill="#2b9e8f"/>
+  <ellipse cx="150" cy="102" rx="8" ry="4.5" transform="rotate(30 150 102)" fill="#2b9e8f"/>
+  <ellipse cx="178" cy="102" rx="8" ry="4.5" transform="rotate(-15 178 102)" fill="#2b9e8f"/>
+</svg>

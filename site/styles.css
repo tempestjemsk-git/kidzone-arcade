@@ -1,84 +1,194 @@
 :root {
+  --paper: #fbf7ef;
+  --paper-dot: #e8dfd0;
+  --ink: #182235;
+  --ink-muted: #526075;
   --surface: #ffffff;
-  --text: #1e293b;
-  --muted: #475569;
-  --radius: 20px;
+  --border: #e6decb;
+  --coral: #e85d44;
+  --coral-dark: #c94730;
+  --gold: #f2b830;
+  --teal: #2b9e8f;
+  --radius-lg: 24px;
+  --radius-md: 18px;
 }
 
 * {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
-  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  font-family: "Comic Sans MS", "Chalkboard SE", system-ui, -apple-system, sans-serif;
-  background: linear-gradient(180deg, #bae6fd 0%, #fef9c3 55%, #fed7aa 100%);
-  color: var(--text);
+  font-family: "Nunito", "Quicksand", "Trebuchet MS", system-ui, -apple-system, sans-serif;
+  color: var(--ink);
+  background-color: var(--paper);
+  background-image: radial-gradient(var(--paper-dot) 1.25px, transparent 1.25px);
+  background-size: 22px 22px;
   min-height: 100dvh;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.page-shell {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 1rem 1.15rem 2rem;
   display: flex;
   flex-direction: column;
-  padding: 1rem;
+  gap: 2rem;
 }
 
-.hero {
-  text-align: center;
-  max-width: 600px;
-  margin: 0.4rem auto 1.25rem;
+/* Header */
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
 }
 
-.hero-badge {
-  display: inline-block;
-  background: #ffffff;
-  color: #0284c7;
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  text-decoration: none;
+  color: var(--ink);
   font-weight: 900;
-  font-size: 0.72rem;
-  letter-spacing: 0.06em;
-  padding: 0.3rem 0.8rem;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+}
+
+.brand-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, var(--coral), var(--gold));
+  box-shadow: 0 3px 0 rgba(24, 34, 53, 0.16);
+}
+
+.safety-pill {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  color: var(--ink-muted);
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 0.35rem 0.75rem;
   border-radius: 999px;
-  border: 2px solid #7dd3fc;
+  white-space: nowrap;
+}
+
+/* Hero Scene */
+.hero {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.5rem;
+  align-items: center;
+  box-shadow: 0 14px 34px rgba(24, 34, 53, 0.06);
+}
+
+@media (min-width: 760px) {
+  .hero {
+    grid-template-columns: 1.05fr 0.95fr;
+    padding: 2.25rem 2.5rem;
+    gap: 2.25rem;
+  }
+}
+
+.eyebrow {
+  display: inline-block;
+  color: var(--teal);
+  font-weight: 900;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
   margin-bottom: 0.5rem;
 }
 
 .hero h1 {
-  font-size: clamp(1.85rem, 5vw, 2.8rem);
+  font-size: clamp(1.85rem, 4vw, 2.75rem);
   font-weight: 900;
-  color: #0f172a;
-  text-shadow: 0 3px 0 rgba(255, 255, 255, 0.85);
-  margin-bottom: 0.25rem;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  margin-bottom: 0.75rem;
 }
 
-.hero p {
-  color: var(--muted);
-  font-size: 0.98rem;
-  font-weight: 700;
+.hero-sub {
+  color: var(--ink-muted);
+  font-size: 1rem;
+  max-width: 44ch;
+  margin-bottom: 1.35rem;
 }
 
-.catalog {
+.hero-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--coral);
+  color: #ffffff;
+  text-decoration: none;
+  font-weight: 900;
+  font-size: 1rem;
+  padding: 0.8rem 1.5rem;
+  border-radius: 999px;
+  box-shadow: 0 4px 0 var(--coral-dark);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.hero-cta:hover {
+  transform: translateY(-2px);
+}
+
+.hero-cta:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--coral-dark);
+}
+
+.hero-art img {
+  display: block;
   width: 100%;
-  max-width: 960px;
-  margin: 0 auto;
-  flex: 1;
+  height: auto;
+  border-radius: var(--radius-md);
+}
+
+/* Catalog */
+.catalog-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.catalog-head h2 {
+  font-size: 1.4rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.game-count {
+  color: var(--ink-muted);
+  font-size: 0.88rem;
+  font-weight: 800;
 }
 
 .games-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.9rem;
-  align-items: start;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 310px));
+  gap: 1.25rem;
+  justify-content: start;
 }
 
-@media (min-width: 640px) {
+@media (max-width: 560px) {
   .games-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1.15rem;
-  }
-}
-
-@media (min-width: 900px) {
-  .games-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: 1fr;
+    max-width: 360px;
   }
 }
 
@@ -86,98 +196,106 @@ body {
   display: flex;
   flex-direction: column;
   background: var(--surface);
-  border: 3px solid #ffffff;
-  border-radius: var(--radius);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-md);
   overflow: hidden;
   text-decoration: none;
   color: inherit;
-  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.12);
-  transition: transform 0.15s ease;
+  box-shadow: 0 8px 20px rgba(24, 34, 53, 0.06);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
 }
 
-.game-card:hover,
-.game-card:active {
+.game-card:hover {
   transform: translateY(-4px);
+  border-color: #d4c6ad;
+  box-shadow: 0 14px 28px rgba(24, 34, 53, 0.1);
 }
 
-.game-thumb {
-  height: 112px;
-  display: grid;
-  place-items: center;
+.game-card:active {
+  transform: translateY(-1px);
 }
 
-.tetris-thumb {
-  background: linear-gradient(135deg, #38bdf8, #6366f1);
+.card-media img {
+  display: block;
+  width: 100%;
+  height: 165px;
+  object-fit: cover;
 }
 
-.pizza-thumb {
-  background: linear-gradient(135deg, #fb923c, #facc15);
-}
-
-.pizza-preview {
-  font-size: 3.6rem;
-  filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.18));
-}
-
-.mini-blocks {
-  display: grid;
-  grid-template-columns: repeat(3, 22px);
-  gap: 5px;
-}
-
-.b {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.25);
-}
-
-.b-cyan { background: #22d3ee; }
-.b-yellow { background: #facc15; }
-.b-purple { background: #c084fc; }
-.b-green { background: #4ade80; }
-.b-orange { background: #fb923c; }
-
-.game-info {
-  padding: 0.75rem;
+.card-body {
+  padding: 1rem 1.1rem 1.15rem;
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.45rem;
+  flex: 1;
 }
 
-.tag {
+.card-tag {
   align-self: flex-start;
-  background: #f1f5f9;
-  color: #334155;
-  font-size: 0.7rem;
-  font-weight: 800;
-  padding: 0.2rem 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.22rem 0.6rem;
   border-radius: 999px;
 }
 
-.game-info h2 {
-  font-size: 1.05rem;
-  font-weight: 900;
+.tag-puzzle {
+  background: #e0f2fe;
+  color: #0369a1;
 }
 
-.play-btn {
-  margin-top: 0.25rem;
-  display: block;
-  text-align: center;
-  background: linear-gradient(135deg, #22c55e, #16a34a);
-  color: #ffffff;
+.tag-creative {
+  background: #ffedd5;
+  color: #c2410c;
+}
+
+.card-body h3 {
+  font-size: 1.2rem;
   font-weight: 900;
+  letter-spacing: -0.01em;
+}
+
+.card-body p {
+  color: var(--ink-muted);
   font-size: 0.9rem;
-  padding: 0.5rem 0.75rem;
+  line-height: 1.45;
+  flex: 1;
+}
+
+.card-cta {
+  margin-top: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ink);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 0.9rem;
+  padding: 0.6rem 1rem;
   border-radius: 999px;
-  box-shadow: 0 3px 0 #15803d;
+}
+
+/* Focus & Reduced Motion */
+a:focus-visible {
+  outline: 3px solid var(--coral);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .hero-cta,
+  .game-card {
+    transition: none;
+  }
 }
 
 .site-footer {
   text-align: center;
-  color: var(--muted);
-  font-size: 0.82rem;
+  color: var(--ink-muted);
+  font-size: 0.85rem;
   font-weight: 700;
-  margin-top: 1.5rem;
   padding-top: 0.5rem;
 }
