@@ -19,25 +19,36 @@
       </div>
     </header>
 
-    <div class="play-layout">
-      <aside class="hud" aria-label="Game stats">
-        <div class="stat">
-          <span class="label">Score</span>
-          <span id="score" class="value">0</span>
-        </div>
-        <div class="stat">
-          <span class="label">Best</span>
-          <span id="best" class="value">0</span>
-        </div>
-        <div class="stat">
-          <span class="label">Level</span>
-          <span id="level" class="value">1</span>
-        </div>
-        <div class="stat next-stat">
-          <span class="label">Next</span>
-          <canvas id="nextCanvas" width="60" height="60"></canvas>
-        </div>
-      </aside>
+    <section class="hud" aria-label="Game stats">
+      <div class="stat">
+        <span class="label">Score</span>
+        <span id="score" class="value">0</span>
+      </div>
+      <div class="stat">
+        <span class="label">Best</span>
+        <span id="best" class="value">0</span>
+      </div>
+      <div class="stat">
+        <span class="label">Level</span>
+        <span id="level" class="value">1</span>
+      </div>
+      <div class="stat next-stat">
+        <span class="label">Next</span>
+        <canvas id="nextCanvas" width="60" height="60"></canvas>
+      </div>
+    </section>
+
+    <div class="play-stage">
+      <div class="side-rail left-rail" aria-label="Left controls">
+        <button id="btnLeft" class="ctrl-btn ctrl-primary" type="button" aria-label="Move Left">
+          <span class="ctrl-icon">◀</span>
+          <span class="ctrl-label">Left</span>
+        </button>
+        <button id="btnDown" class="ctrl-btn ctrl-soft" type="button" aria-label="Soft Drop">
+          <span class="ctrl-icon">▼</span>
+          <span class="ctrl-label">Down</span>
+        </button>
+      </div>
 
       <main class="board-wrap">
         <canvas id="board" width="300" height="600" aria-label="Tetris board"></canvas>
@@ -53,17 +64,20 @@
         </div>
       </main>
 
-      <section class="controls" aria-label="Game controls">
-        <div class="dpad">
-          <button id="btnLeft" class="ctrl-btn" type="button" aria-label="Move Left">◀</button>
-          <button id="btnDown" class="ctrl-btn" type="button" aria-label="Soft Drop">▼</button>
-          <button id="btnRight" class="ctrl-btn" type="button" aria-label="Move Right">▶</button>
-        </div>
-        <div class="action-pad">
-          <button id="btnRotate" class="ctrl-btn ctrl-rotate" type="button" aria-label="Rotate">⟳</button>
-          <button id="btnDrop" class="ctrl-btn ctrl-drop" type="button" aria-label="Hard Drop">⤓</button>
-        </div>
-      </section>
+      <div class="side-rail right-rail" aria-label="Right controls">
+        <button id="btnRotate" class="ctrl-btn ctrl-rotate" type="button" aria-label="Rotate">
+          <span class="ctrl-icon">⟳</span>
+          <span class="ctrl-label">Spin</span>
+        </button>
+        <button id="btnRight" class="ctrl-btn ctrl-primary" type="button" aria-label="Move Right">
+          <span class="ctrl-icon">▶</span>
+          <span class="ctrl-label">Right</span>
+        </button>
+        <button id="btnDrop" class="ctrl-btn ctrl-drop" type="button" aria-label="Hard Drop">
+          <span class="ctrl-icon">⤓</span>
+          <span class="ctrl-label">Drop</span>
+        </button>
+      </div>
     </div>
   </div>
 
