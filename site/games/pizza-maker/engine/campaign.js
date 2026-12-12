@@ -14,7 +14,7 @@
   const NEIGHBORHOODS = [
     {
       id: "sunny-lane",
-      name: "Sunny Lane",
+      name: "☀️ Sunny Lane",
       themeBg: "#fff7e6",
       themeAccent: "#f59e0b",
       levels: [
@@ -46,7 +46,7 @@
     },
     {
       id: "berry-beach",
-      name: "Berry Beach",
+      name: "🏖️ Berry Beach",
       themeBg: "#e0f7fa",
       themeAccent: "#0ea5e9",
       levels: [
