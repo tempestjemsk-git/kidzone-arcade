@@ -1,151 +1,142 @@
-// Campaign neighborhoods, levels, customers, ingredients, and persistent progress
+// 30-Home Forest Path Campaign, Costumes, Visual Addition Puzzles (1-10), and Save State
 (function (root) {
-  const SAVE_KEY = "kidzone_cat_pizza_save_v1";
+  const SAVE_KEY = "kidzone_forest_cat_pizza_v1";
 
   const INGREDIENTS = [
-    { id: "pepperoni", label: "Pepperoni", color: "#c93b2b" },
+    { id: "pepperoni", label: "Salami", color: "#b92b27" },
     { id: "mushroom", label: "Mushroom", color: "#a68a6d" },
-    { id: "olive", label: "Olives", color: "#27272a" },
+    { id: "olive", label: "Olive", color: "#1f242d" },
     { id: "pineapple", label: "Pineapple", color: "#facc15" },
     { id: "pepper", label: "Pepper", color: "#16a34a" },
     { id: "corn", label: "Corn", color: "#fde047" },
   ];
 
-  const NEIGHBORHOODS = [
-    {
-      id: "sunny-lane",
-      name: "☀️ Sunny Lane",
-      themeBg: "#fff7e6",
-      themeAccent: "#f59e0b",
-      levels: [
-        {
-          id: 1,
-          type: "cook",
-          houseName: "Bear's Cottage",
-          customer: { id: "bear", name: "Bear", color: "#9c6644", ear: "#7f5539" },
-          order: ["pepperoni"],
-          rewardHat: "chef",
-        },
-        {
-          id: 2,
-          type: "cook",
-          houseName: "Bunny's Garden",
-          customer: { id: "bunny", name: "Bunny", color: "#e5e7eb", ear: "#f9a8d4" },
-          order: ["mushroom", "corn"],
-          rewardFur: "cream",
-        },
-        {
-          id: 3,
-          type: "boss",
-          houseName: "Golden Oven",
-          customer: { id: "raccoon", name: "Chef Raccoon", color: "#64748b", ear: "#334155" },
-          targetCatches: 6,
-          rewardHat: "crown",
-        },
-      ],
-    },
-    {
-      id: "berry-beach",
-      name: "🏖️ Berry Beach",
-      themeBg: "#e0f7fa",
-      themeAccent: "#0ea5e9",
-      levels: [
-        {
-          id: 4,
-          type: "cook",
-          houseName: "Fox's Shack",
-          customer: { id: "fox", name: "Fox", color: "#ea580c", ear: "#fed7aa" },
-          order: ["pineapple", "olive"],
-          rewardHat: "visor",
-        },
-        {
-          id: 5,
-          type: "cook",
-          houseName: "Owl's Tower",
-          customer: { id: "owl", name: "Owl", color: "#854d0e", ear: "#fde047" },
-          order: ["pepper", "mushroom", "pepperoni"],
-          rewardFur: "tuxedo",
-        },
-        {
-          id: 6,
-          type: "boss",
-          houseName: "Golden Kitchen",
-          customer: { id: "octopus", name: "Capt. Octo", color: "#a855f7", ear: "#d8b4fe" },
-          targetCatches: 8,
-          rewardHat: "star-crown",
-        },
-      ],
-    },
+  const ANIMALS = [
+    { emoji: "🐰", name: "Bunny", roof: "#f472b6" },
+    { emoji: "🦊", name: "Fox", roof: "#ea580c" },
+    { emoji: "🦉", name: "Owl", roof: "#854d0e" },
+    { emoji: "🐿️", name: "Squirrel", roof: "#d97706" },
+    { emoji: "🦔", name: "Hedgehog", roof: "#78716c" },
+    { emoji: "🦌", name: "Deer", roof: "#b45309" },
+    { emoji: "🐸", name: "Frog", roof: "#16a34a" },
+    { emoji: "🦡", name: "Badger", roof: "#475569" },
+    { emoji: "🦦", name: "Otter", roof: "#0284c7" },
+    { emoji: "🦝", name: "Raccoon", roof: "#64748b" },
+    { emoji: "🐭", name: "Mouse", roof: "#94a3b8" },
+    { emoji: "🦆", name: "Duck", roof: "#eab308" },
+    { emoji: "🦫", name: "Beaver", roof: "#92400e" },
+    { emoji: "🐦", name: "Robin", roof: "#ef4444" },
+    { emoji: "🐢", name: "Turtle", roof: "#15803d" },
+    { emoji: "🐨", name: "Koala", roof: "#6b7280" },
+    { emoji: "🐼", name: "Panda", roof: "#1e293b" },
+    { emoji: "🐶", name: "Puppy", roof: "#d97706" },
+    { emoji: "🐷", name: "Piggy", roof: "#f472b6" },
+    { emoji: "🐑", name: "Lamb", roof: "#cbd5e1" },
+    { emoji: "🐐", name: "Goat", roof: "#a8a29e" },
+    { emoji: "🦢", name: "Swan", roof: "#38bdf8" },
+    { emoji: "🐥", name: "Chick", roof: "#facc15" },
+    { emoji: "🐴", name: "Pony", roof: "#9a3412" },
+    { emoji: "🐱", name: "Kitten", roof: "#fb923c" },
+    { emoji: "🐻", name: "Cub", roof: "#78350f" },
+    { emoji: "🦋", name: "Butterfly", roof: "#a855f7" },
+    { emoji: "🐝", name: "Bee", roof: "#eab308" },
+    { emoji: "🐞", name: "Ladybug", roof: "#dc2626" },
+    { emoji: "🐻‍❄️", name: "Snow Bear", roof: "#0ea5e9" },
   ];
 
-  const ALL_LEVELS = NEIGHBORHOODS.flatMap((n) =>
-    n.levels.map((lvl) => ({ ...lvl, neighborhoodId: n.id, neighborhoodName: n.name }))
-  );
+  // Generate 30 varied forest homes with gradual complexity (1 -> 3 toppings) and occasional Bear ambushes
+  const HOMES = ANIMALS.map((animal, idx) => {
+    const id = idx + 1;
+    const count = id <= 4 ? 1 : id <= 14 ? 2 : 3;
+    const order = [];
+    for (let k = 0; k < count; k++) {
+      const ing = INGREDIENTS[(idx + k * 2) % INGREDIENTS.length].id;
+      if (!order.includes(ing)) order.push(ing);
+    }
+    const hasBearAmbush = id % 3 === 0; // Friendly Bear ambush every 3rd home (3, 6, 9, ..., 30)
+    return {
+      id,
+      animal,
+      order,
+      hasBearAmbush,
+    };
+  });
 
-  function loadProgress() {
+  const COSTUMES = [
+    { id: "none", icon: "😺", label: "Classic", cost: 0 },
+    { id: "chef", icon: "👨‍🍳", label: "Chef", cost: 5 },
+    { id: "crown", icon: "👑", label: "Crown", cost: 10 },
+    { id: "wizard", icon: "🧙", label: "Wizard", cost: 15 },
+    { id: "beret", icon: "🎨", label: "Beret", cost: 20 },
+    { id: "star", icon: "🌟", label: "Star", cost: 25 },
+  ];
+
+  function loadSave() {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw);
+        const p = JSON.parse(raw);
         return {
-          completedLevels: Array.isArray(parsed.completedLevels) ? parsed.completedLevels : [],
-          unlockedHats: Array.isArray(parsed.unlockedHats) ? parsed.unlockedHats : ["none"],
-          unlockedFurs: Array.isArray(parsed.unlockedFurs) ? parsed.unlockedFurs : ["ginger"],
-          catHat: parsed.catHat || "none",
-          catFur: parsed.catFur || "ginger",
-          stars: Number(parsed.stars || 0),
+          completedHomes: Array.isArray(p.completedHomes) ? p.completedHomes : [],
+          medals: Number(p.medals || 0),
+          coins: Number(p.coins || 0),
+          unlockedCostumes: Array.isArray(p.unlockedCostumes) ? p.unlockedCostumes : ["none"],
+          costume: p.costume || "none",
+          clearedAmbushes: Array.isArray(p.clearedAmbushes) ? p.clearedAmbushes : [],
         };
       }
     } catch {
       // Ignore storage errors
     }
     return {
-      completedLevels: [],
-      unlockedHats: ["none"],
-      unlockedFurs: ["ginger"],
-      catHat: "none",
-      catFur: "ginger",
-      stars: 0,
+      completedHomes: [],
+      medals: 0,
+      coins: 0,
+      unlockedCostumes: ["none"],
+      costume: "none",
+      clearedAmbushes: [],
     };
   }
 
-  function saveProgress(prog) {
+  function writeSave(save) {
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(prog));
+      localStorage.setItem(SAVE_KEY, JSON.stringify(save));
     } catch {
       // Ignore storage errors
     }
   }
 
-  function isLevelUnlocked(prog, levelId) {
-    if (levelId === 1) return true;
-    return prog.completedLevels.includes(levelId - 1);
+  function isHomeUnlocked(save, homeId) {
+    if (homeId === 1) return true;
+    return save.completedHomes.includes(homeId - 1);
   }
 
-  function completeLevel(prog, level) {
-    if (!prog.completedLevels.includes(level.id)) {
-      prog.completedLevels.push(level.id);
-      prog.stars += level.type === "boss" ? 3 : 1;
+  // Generate a friendly visual addition problem with numbers 1..10 (sum <= 10)
+  function generateAdditionPuzzle() {
+    const a = Math.floor(Math.random() * 5) + 1; // 1..5
+    const maxB = Math.min(5, 10 - a);
+    const b = Math.floor(Math.random() * maxB) + 1; // 1..5, total <= 10
+    const answer = a + b;
+    const icons = ["🍕", "🍓", "⭐", "🍄", "🧀"];
+    const icon = icons[Math.floor(Math.random() * icons.length)];
+
+    const choices = new Set([answer]);
+    while (choices.size < 3) {
+      const offset = Math.floor(Math.random() * 5) - 2;
+      const cand = Math.max(1, Math.min(10, answer + offset));
+      choices.add(cand);
     }
-    if (level.rewardHat && !prog.unlockedHats.includes(level.rewardHat)) {
-      prog.unlockedHats.push(level.rewardHat);
-      prog.catHat = level.rewardHat;
-    }
-    if (level.rewardFur && !prog.unlockedFurs.includes(level.rewardFur)) {
-      prog.unlockedFurs.push(level.rewardFur);
-      prog.catFur = level.rewardFur;
-    }
-    saveProgress(prog);
-    return prog;
+    const options = Array.from(choices).sort(() => Math.random() - 0.5);
+    return { a, b, answer, icon, options };
   }
 
-  root.PizzaCampaign = {
+  root.ForestCampaign = {
     INGREDIENTS,
-    NEIGHBORHOODS,
-    ALL_LEVELS,
-    loadProgress,
-    saveProgress,
-    isLevelUnlocked,
-    completeLevel,
+    HOMES,
+    COSTUMES,
+    loadSave,
+    writeSave,
+    isHomeUnlocked,
+    generateAdditionPuzzle,
   };
 }(typeof self !== "undefined" ? self : this));

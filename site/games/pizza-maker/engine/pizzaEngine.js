@@ -1,36 +1,36 @@
-// Main controller for Cat's Pizza Adventure (Neighborhood Map + Tactile Cooking + Boss Battle)
+// Forest Cat Pizza Adventure Controller: 30 Homes, Tactile Cooking, Fire Control, Chopping, Puzzles, Bear Ambush
 (function (root) {
-  const { INGREDIENTS, NEIGHBORHOODS, ALL_LEVELS, loadProgress, saveProgress, isLevelUnlocked, completeLevel } = root.PizzaCampaign;
-  const { STAGES, PizzaStateMachine } = root.PizzaCore;
+  const { INGREDIENTS, HOMES, COSTUMES, loadSave, writeSave, isHomeUnlocked, generateAdditionPuzzle } = root.ForestCampaign;
+  const { STAGES, ForestPizzaState } = root.ForestPizzaCore;
   const PizzaAudio = root.PizzaAudio;
   const PizzaRenderer = root.PizzaRenderer;
 
   const homeLink = document.getElementById("homeLink");
   const mapBackBtn = document.getElementById("mapBackBtn");
-  const starCountEl = document.getElementById("starCount");
+  const medalCountEl = document.getElementById("medalCount");
+  const coinCountEl = document.getElementById("coinCount");
   const soundBtn = document.getElementById("soundBtn");
   const musicBtn = document.getElementById("musicBtn");
   const restartBtn = document.getElementById("restartBtn");
 
   const mapScreen = document.getElementById("mapScreen");
   const playScreen = document.getElementById("playScreen");
-  const catPreview = document.getElementById("catPreview");
-  const hatRow = document.getElementById("hatRow");
-  const furRow = document.getElementById("furRow");
-  const neighborhoodList = document.getElementById("neighborhoodList");
+  const catBadge = document.getElementById("catBadge");
+  const costumeList = document.getElementById("costumeList");
+  const forestPath = document.getElementById("forestPath");
 
-  const customerAvatar = document.getElementById("customerAvatar");
+  const residentAvatar = document.getElementById("residentAvatar");
   const orderBubble = document.getElementById("orderBubble");
   const progressFill = document.getElementById("progressFill");
   const canvas = document.getElementById("pizzaCanvas");
   const handHint = document.getElementById("handHint");
   const tray = document.getElementById("tray");
 
-  const state = new PizzaStateMachine();
+  const state = new ForestPizzaState();
   const audio = new PizzaAudio();
   const renderer = new PizzaRenderer(canvas);
-  let progress = loadProgress();
-  let currentLevel = ALL_LEVELS[0];
+  let save = loadSave();
+  let currentHome = HOMES[0];
   let inPlayMode = false;
 
   let activePointerId = null;
@@ -41,43 +41,19 @@
   let lastFrameMs = performance.now();
   let lastRenderedStage = null;
 
-  const CUSTOMER_EMOJI = {
-    bear: "🐻",
-    bunny: "🐰",
-    raccoon: "🦝",
-    fox: "🦊",
-    owl: "🦉",
-    octopus: "🐙",
-  };
-
-  const HAT_LABELS = {
-    none: "😺 No Hat",
-    chef: "👨‍🍳 Chef",
-    crown: "👑 Crown",
-    visor: "🧢 Visor",
-    "star-crown": "🌟 Star",
-  };
-
-  const FUR_LABELS = {
-    ginger: "🟠 Ginger",
-    cream: "⚪ Cream",
-    tuxedo: "⚫ Tuxedo",
-  };
-
-  // Crisp small chopped-piece SVGs for buttons & visual order bubbles
   const PIECE_SVGS = {
-    pepperoni: '<svg viewBox="0 0 28 28" width="24" height="24"><circle cx="14" cy="14" r="10" fill="#b92b27"/><circle cx="11" cy="11" r="1.8" fill="#f4a29e"/><circle cx="17" cy="16" r="1.6" fill="#f4a29e"/></svg>',
-    mushroom: '<svg viewBox="0 0 28 28" width="24" height="24"><rect x="11" y="13" width="6" height="9" rx="2" fill="#e7d8c3"/><path d="M5 15a9 9 0 0 1 18 0Z" fill="#a68a6d"/></svg>',
-    olive: '<svg viewBox="0 0 28 28" width="24" height="24"><circle cx="14" cy="14" r="7" fill="none" stroke="#1f242d" stroke-width="4.5"/></svg>',
-    pineapple: '<svg viewBox="0 0 28 28" width="24" height="24"><rect x="7" y="8" width="14" height="12" rx="3" fill="#facc15"/><rect x="10" y="10" width="6" height="3" fill="#fef08a"/></svg>',
-    pepper: '<svg viewBox="0 0 28 28" width="24" height="24"><path d="M8 18a8 8 0 0 1 12-8" fill="none" stroke="#16a34a" stroke-width="4.5" stroke-linecap="round"/></svg>',
-    corn: '<svg viewBox="0 0 28 28" width="24" height="24"><ellipse cx="14" cy="14" rx="7" ry="5.5" fill="#fde047"/><circle cx="12" cy="12.5" r="1.6" fill="#fff"/></svg>',
+    pepperoni: '<svg viewBox="0 0 28 28" width="22" height="22"><circle cx="14" cy="14" r="9" fill="#b92b27"/><circle cx="11" cy="11" r="1.6" fill="#f4a29e"/><circle cx="17" cy="16" r="1.5" fill="#f4a29e"/></svg>',
+    mushroom: '<svg viewBox="0 0 28 28" width="22" height="22"><rect x="11" y="13" width="6" height="8" rx="2" fill="#e7d8c3"/><path d="M5 15a9 9 0 0 1 18 0Z" fill="#a68a6d"/></svg>',
+    olive: '<svg viewBox="0 0 28 28" width="22" height="22"><circle cx="14" cy="14" r="6.5" fill="none" stroke="#1f242d" stroke-width="4.5"/></svg>',
+    pineapple: '<svg viewBox="0 0 28 28" width="22" height="22"><rect x="7" y="8" width="14" height="12" rx="3" fill="#facc15"/></svg>',
+    pepper: '<svg viewBox="0 0 28 28" width="22" height="22"><path d="M8 18a8 8 0 0 1 12-8" fill="none" stroke="#16a34a" stroke-width="4.5" stroke-linecap="round"/></svg>',
+    corn: '<svg viewBox="0 0 28 28" width="22" height="22"><ellipse cx="14" cy="14" rx="6.5" ry="5" fill="#fde047"/></svg>',
   };
 
-  function syncTopControls() {
-    starCountEl.textContent = progress.stars;
+  function syncTopBar() {
+    medalCountEl.textContent = save.medals;
+    coinCountEl.textContent = save.coins;
     soundBtn.textContent = audio.muted ? "🔇" : "🔊";
-    soundBtn.setAttribute("aria-pressed", String(audio.muted));
     musicBtn.textContent = audio.musicEnabled ? "🎵" : "🎶";
     musicBtn.classList.toggle("active", audio.musicEnabled && !audio.muted);
     homeLink.classList.toggle("hidden", inPlayMode);
@@ -85,158 +61,118 @@
     restartBtn.classList.toggle("hidden", !inPlayMode);
   }
 
-  function renderCatAvatarSvg() {
-    const furMap = { ginger: "#f59e0b", cream: "#f3e8d2", tuxedo: "#334155" };
-    const fill = furMap[progress.catFur] || "#f59e0b";
-    let hatSvg = "";
-    if (progress.catHat === "chef") {
-      hatSvg = '<rect x="16" y="4" width="24" height="9" rx="4" fill="#fff" stroke="#cbd5e1"/><circle cx="28" cy="5" r="6" fill="#fff"/>';
-    } else if (progress.catHat === "crown" || progress.catHat === "star-crown") {
-      hatSvg = '<polygon points="16,15 18,4 24,10 28,2 32,10 38,4 40,15" fill="#facc15"/>';
-    } else if (progress.catHat === "visor") {
-      hatSvg = '<rect x="14" y="10" width="28" height="7" rx="3.5" fill="#0ea5e9"/>';
-    }
-    return `<svg viewBox="0 0 56 56" width="54" height="54">
-      <polygon points="12,24 16,10 24,20" fill="${fill}"/>
-      <polygon points="44,24 40,10 32,20" fill="${fill}"/>
-      <circle cx="28" cy="31" r="16" fill="${fill}"/>
-      <circle cx="22" cy="29" r="2.3" fill="#0f172a"/>
-      <circle cx="34" cy="29" r="2.3" fill="#0f172a"/>
-      <circle cx="28" cy="34" r="2.2" fill="#f472b6"/>
-      ${hatSvg}
-    </svg>`;
-  }
-
   function renderMapScreen() {
     inPlayMode = false;
     mapScreen.classList.remove("hidden");
     playScreen.classList.add("hidden");
-    syncTopControls();
+    syncTopBar();
 
-    catPreview.innerHTML = renderCatAvatarSvg();
+    const activeCostume = COSTUMES.find((c) => c.id === save.costume) || COSTUMES[0];
+    catBadge.textContent = activeCostume.icon;
 
-    hatRow.innerHTML = "";
-    ["none", "chef", "crown", "visor", "star-crown"].forEach((hat) => {
-      const unlocked = progress.unlockedHats.includes(hat);
+    costumeList.innerHTML = "";
+    COSTUMES.forEach((c) => {
+      const unlocked = save.unlockedCostumes.includes(c.id);
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = `wardrobe-btn${progress.catHat === hat ? " active" : ""}${unlocked ? "" : " locked"}`;
-      btn.textContent = unlocked ? HAT_LABELS[hat] : "🔒";
-      btn.disabled = !unlocked;
+      btn.className = `costume-btn${save.costume === c.id ? " active" : ""}${unlocked ? "" : " locked"}`;
+      btn.textContent = unlocked ? `${c.icon} ${c.label}` : `${c.icon} 🪙${c.cost}`;
       btn.addEventListener("click", () => {
-        progress.catHat = hat;
-        saveProgress(progress);
-        audio.playPop();
-        renderMapScreen();
-      });
-      hatRow.appendChild(btn);
-    });
-
-    furRow.innerHTML = "";
-    ["ginger", "cream", "tuxedo"].forEach((fur) => {
-      const unlocked = progress.unlockedFurs.includes(fur);
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = `wardrobe-btn${progress.catFur === fur ? " active" : ""}${unlocked ? "" : " locked"}`;
-      btn.textContent = unlocked ? FUR_LABELS[fur] : "🔒";
-      btn.disabled = !unlocked;
-      btn.addEventListener("click", () => {
-        progress.catFur = fur;
-        saveProgress(progress);
-        audio.playPop();
-        renderMapScreen();
-      });
-      furRow.appendChild(btn);
-    });
-
-    neighborhoodList.innerHTML = "";
-    NEIGHBORHOODS.forEach((hood) => {
-      const card = document.createElement("div");
-      card.className = "neighborhood-card";
-      card.style.background = hood.themeBg;
-
-      const title = document.createElement("div");
-      title.className = "neighborhood-title";
-      title.innerHTML = `<span>${hood.name}</span>`;
-      card.appendChild(title);
-
-      const row = document.createElement("div");
-      row.className = "houses-row";
-
-      hood.levels.forEach((lvl) => {
-        const unlocked = isLevelUnlocked(progress, lvl.id);
-        const done = progress.completedLevels.includes(lvl.id);
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.dataset.levelId = String(lvl.id);
-        btn.className = `house-btn${lvl.type === "boss" ? " boss" : ""}${unlocked ? "" : " locked"}`;
-        btn.disabled = !unlocked;
-        const icon = lvl.type === "boss" ? "🏆" : (CUSTOMER_EMOJI[lvl.customer.id] || "🏠");
-        const badge = done ? "⭐" : (unlocked ? "▶" : "🔒");
-        btn.innerHTML = `
-          <span class="house-icon">${icon}</span>
-          <span class="house-label">${lvl.houseName}</span>
-          <span class="house-badge">${badge}</span>
-        `;
-        btn.addEventListener("click", () => {
-          audio.unlock();
+        audio.unlock();
+        if (unlocked) {
+          save.costume = c.id;
+          writeSave(save);
           audio.playPop();
-          startLevel(lvl.id);
-        });
-        row.appendChild(btn);
+          renderMapScreen();
+        } else if (save.coins >= c.cost) {
+          save.coins -= c.cost;
+          save.unlockedCostumes.push(c.id);
+          save.costume = c.id;
+          writeSave(save);
+          audio.playStageChime();
+          renderMapScreen();
+        } else {
+          audio.playBoop();
+        }
       });
+      costumeList.appendChild(btn);
+    });
 
-      card.appendChild(row);
-      neighborhoodList.appendChild(card);
+    forestPath.innerHTML = "";
+    const nextUnlockedId = HOMES.find((h) => isHomeUnlocked(save, h.id) && !save.completedHomes.includes(h.id))?.id || 1;
+
+    HOMES.forEach((h) => {
+      const unlocked = isHomeUnlocked(save, h.id);
+      const done = save.completedHomes.includes(h.id);
+      const isCurrent = h.id === nextUnlockedId;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.homeId = String(h.id);
+      btn.className = `home-node${done ? " done" : ""}${isCurrent ? " active-home" : ""}${unlocked ? "" : " locked"}`;
+      btn.disabled = !unlocked;
+      const status = done ? "🏅" : (isCurrent ? "😺▶" : unlocked ? "▶" : "🔒");
+      const bearHtml = h.hasBearAmbush && !save.clearedAmbushes.includes(h.id) ? '<span class="bear-tag">🐻</span>' : "";
+      btn.innerHTML = `
+        <span class="home-num">${h.id}</span>
+        ${bearHtml}
+        <span class="home-emoji">${h.animal.emoji}</span>
+        <span class="home-status">${status}</span>
+      `;
+      btn.addEventListener("click", () => {
+        audio.unlock();
+        audio.playPop();
+        startHome(h.id);
+      });
+      forestPath.appendChild(btn);
     });
   }
 
-  function startLevel(levelId) {
-    const lvl = ALL_LEVELS.find((l) => l.id === levelId) || ALL_LEVELS[0];
-    currentLevel = lvl;
+  function startHome(homeId, skipBear = false) {
+    const h = HOMES.find((x) => x.id === homeId) || HOMES[0];
+    currentHome = h;
     inPlayMode = true;
     mapScreen.classList.add("hidden");
     playScreen.classList.remove("hidden");
-    syncTopControls();
+    syncTopBar();
 
-    state.resetForLevel(lvl);
+    const triggerBear = !skipBear && h.hasBearAmbush && !save.clearedAmbushes.includes(h.id);
+    state.resetForHome(h, triggerBear);
     lastRenderedStage = null;
     renderer.resize();
     syncPlayUI(true);
   }
 
   function renderOrderBar() {
-    const cust = currentLevel.customer;
-    customerAvatar.style.background = cust.color;
-    customerAvatar.textContent = CUSTOMER_EMOJI[cust.id] || "🐻";
-
-    orderBubble.innerHTML = "";
-    if (currentLevel.type === "boss") {
-      const pill = document.createElement("span");
-      pill.className = "order-item";
-      pill.textContent = `🏆 Golden Pizza: ${state.bossCatches} / ${state.bossTarget}`;
-      orderBubble.appendChild(pill);
+    if (state.stage === STAGES.BEAR_AMBUSH || state.stage === STAGES.BEAR_PUZZLE || state.stage === STAGES.BEAR_REWARD) {
+      residentAvatar.textContent = "🐻";
+      orderBubble.innerHTML = `<span class="order-chip">⭐ ${state.bearCatches} / ${state.bearTarget}</span>`;
       return;
     }
 
+    residentAvatar.textContent = currentHome.animal.emoji;
+    orderBubble.innerHTML = "";
     state.getOrderStatus().forEach((item) => {
-      const span = document.createElement("span");
-      span.className = `order-item${item.done ? " done" : ""}`;
-      span.innerHTML = `${PIECE_SVGS[item.id] || ""}${item.done ? "✅" : ""}`;
-      orderBubble.appendChild(span);
+      const chip = document.createElement("span");
+      chip.className = `order-chip${item.done ? " done" : ""}`;
+      chip.innerHTML = `${PIECE_SVGS[item.id] || ""}${item.done ? "✅" : item.chopped ? "🥣" : "🔪"}`;
+      orderBubble.appendChild(chip);
     });
   }
 
   function updateProgressBar() {
     let pct = 0;
-    if (state.stage === STAGES.DOUGH) pct = state.doughProgress;
+    if (state.stage === STAGES.DOUGH_MIX) pct = state.mixProgress;
+    else if (state.stage === STAGES.DOUGH_KNEAD) pct = state.kneadProgress;
+    else if (state.stage === STAGES.DOUGH_ROLL) pct = state.rollProgress;
+    else if (state.stage === STAGES.PREBAKE) pct = state.prebakeProgress;
     else if (state.stage === STAGES.SAUCE) pct = state.sauceProgress;
+    else if (state.stage === STAGES.CHOP) pct = (state.chopCount / state.chopTarget) * 100;
     else if (state.stage === STAGES.TOPPINGS) {
-      const status = state.getOrderStatus();
-      const doneCount = status.filter((s) => s.done).length;
-      pct = status.length ? (doneCount / status.length) * 100 : 100;
+      const st = state.getOrderStatus();
+      pct = st.length ? (st.filter((x) => x.done).length / st.length) * 100 : 100;
     } else if (state.stage === STAGES.CHEESE) pct = state.cheeseProgress;
-    else if (state.stage === STAGES.BOSS) pct = (state.bossCatches / state.bossTarget) * 100;
+    else if (state.stage === STAGES.FINAL_BAKE) pct = state.finalBakeProgress;
+    else if (state.stage === STAGES.BEAR_AMBUSH) pct = (state.bearCatches / state.bearTarget) * 100;
     else pct = 100;
     progressFill.style.width = `${Math.round(pct)}%`;
   }
@@ -245,13 +181,8 @@
     renderOrderBar();
     updateProgressBar();
 
-    const showHint =
-      state.stage === STAGES.DOUGH ||
-      state.stage === STAGES.SAUCE ||
-      state.stage === STAGES.CHEESE ||
-      state.stage === STAGES.BOSS;
+    const showHint = [STAGES.DOUGH_MIX, STAGES.DOUGH_KNEAD, STAGES.DOUGH_ROLL, STAGES.SAUCE, STAGES.CHEESE, STAGES.BEAR_AMBUSH].includes(state.stage);
     handHint.classList.toggle("hidden", !showHint);
-    handHint.dataset.mode = state.stage;
 
     if (!forceTray && lastRenderedStage === state.stage) return;
     lastRenderedStage = state.stage;
@@ -260,26 +191,60 @@
 
   function rebuildTray() {
     tray.innerHTML = "";
+    const st = state.stage;
 
-    if (state.stage === STAGES.DOUGH) {
-      tray.appendChild(makeCue("🫓", "Squish!"));
-    } else if (state.stage === STAGES.SAUCE) {
+    if (st === STAGES.DOUGH_MIX) {
+      tray.appendChild(makeCue("🥣", "Mix!"));
+    } else if (st === STAGES.DOUGH_KNEAD) {
+      tray.appendChild(makeCue("🫓", "Knead!"));
+    } else if (st === STAGES.DOUGH_ROLL) {
+      tray.appendChild(makeCue("🥖", "Roll!"));
+    } else if (st === STAGES.PREBAKE || st === STAGES.FINAL_BAKE) {
+      const fireBtn = document.createElement("button");
+      fireBtn.type = "button";
+      fireBtn.id = "fireBtn";
+      fireBtn.className = "big-btn fire";
+      fireBtn.textContent = "🔥 FIRE!";
+      fireBtn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        audio.unlock();
+        if (state.tapFire()) audio.playFire();
+      });
+      tray.appendChild(fireBtn);
+    } else if (st === STAGES.SAUCE) {
       tray.appendChild(makeCue("🍅", "Spread!"));
-    } else if (state.stage === STAGES.TOPPINGS) {
+    } else if (st === STAGES.CHOP) {
+      const chopBtn = document.createElement("button");
+      chopBtn.type = "button";
+      chopBtn.id = "chopBtn";
+      chopBtn.className = "big-btn";
+      chopBtn.textContent = `🔪 Chop! (${state.chopCount}/${state.chopTarget})`;
+      chopBtn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        audio.unlock();
+        handleChopTap();
+      });
+      tray.appendChild(chopBtn);
+    } else if (st === STAGES.TOPPINGS) {
       INGREDIENTS.forEach((ing) => {
+        const isChopped = state.choppedSet.has(ing.id);
         const isOrdered = state.order.includes(ing.id);
         const btn = document.createElement("button");
         btn.type = "button";
         btn.dataset.topping = ing.id;
         btn.className = `ing-btn${state.selectedToppingId === ing.id ? " selected" : ""}${isOrdered ? " ordered" : ""}`;
-        btn.innerHTML = `${PIECE_SVGS[ing.id] || ""}<span>${ing.label}</span>`;
+        btn.innerHTML = `${PIECE_SVGS[ing.id] || ""}<span>${isChopped ? "🥣" : "🔪"} ${ing.label}</span>`;
         btn.addEventListener("pointerdown", (e) => {
           e.preventDefault();
           audio.unlock();
-          state.selectTopping(ing.id);
+          const res = state.chooseIngredient(ing.id);
           audio.playPop();
-          rebuildTray();
-          startTrayDrag(e, ing);
+          if (res === "start-chop") {
+            syncPlayUI(true);
+          } else {
+            rebuildTray();
+            startTrayDrag(e, ing);
+          }
         });
         tray.appendChild(btn);
       });
@@ -287,7 +252,7 @@
       if (state.isOrderSatisfied() || state.toppings.length >= 3) {
         const cheeseBtn = document.createElement("button");
         cheeseBtn.type = "button";
-        cheeseBtn.className = "big-action-btn pulse";
+        cheeseBtn.className = "big-btn green";
         cheeseBtn.textContent = "Cheese! 🧀";
         cheeseBtn.addEventListener("click", () => {
           if (state.proceedToCheese()) {
@@ -297,52 +262,107 @@
         });
         tray.appendChild(cheeseBtn);
       }
-    } else if (state.stage === STAGES.CHEESE) {
+    } else if (st === STAGES.CHEESE) {
       tray.appendChild(makeCue("🧀", "Shake!"));
-    } else if (state.stage === STAGES.BAKING) {
-      if (state.bakingTime === 0) {
-        const bakeBtn = document.createElement("button");
-        bakeBtn.type = "button";
-        bakeBtn.className = "big-action-btn pulse";
-        bakeBtn.textContent = "Bake! 🔥";
-        bakeBtn.addEventListener("click", () => {
-          if (state.startBaking()) {
-            audio.playBakeStart();
-            rebuildTray();
+    } else if (st === STAGES.PUZZLE || st === STAGES.BEAR_PUZZLE) {
+      if (!state.puzzle) state.puzzle = generateAdditionPuzzle();
+      const pz = state.puzzle;
+      const box = document.createElement("div");
+      box.className = "puzzle-box";
+      const leftIcons = pz.icon.repeat(pz.a);
+      const rightIcons = pz.icon.repeat(pz.b);
+      box.innerHTML = `<div class="puzzle-visual">${leftIcons} + ${rightIcons} &nbsp; (${pz.a} + ${pz.b} = ?)</div>`;
+      const optsRow = document.createElement("div");
+      optsRow.className = "puzzle-opts";
+      pz.options.forEach((val) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "ans-btn";
+        b.dataset.answer = String(val);
+        b.textContent = String(val);
+        b.addEventListener("click", () => {
+          audio.unlock();
+          if (val === pz.answer) {
+            state.puzzle = null;
+            if (st === STAGES.BEAR_PUZZLE) {
+              save.coins += 5;
+              if (!save.clearedAmbushes.includes(currentHome.id)) {
+                save.clearedAmbushes.push(currentHome.id);
+              }
+              writeSave(save);
+              audio.playKissAndMedal();
+              state.triggerRewardCelebration(true);
+            } else {
+              if (!save.completedHomes.includes(currentHome.id)) {
+                save.completedHomes.push(currentHome.id);
+              }
+              save.medals += 1;
+              save.coins += 2;
+              writeSave(save);
+              audio.playKissAndMedal();
+              state.triggerRewardCelebration(false);
+            }
+            syncTopBar();
+            syncPlayUI(true);
+          } else {
+            audio.playBoop();
+            b.classList.remove("wiggle");
+            void b.offsetWidth;
+            b.classList.add("wiggle");
           }
         });
-        tray.appendChild(bakeBtn);
-      } else {
-        tray.appendChild(makeCue("🔥", "Baking..."));
-      }
-    } else if (state.stage === STAGES.BOSS) {
-      tray.appendChild(makeCue("⭐", "Catch Gold!"));
-    } else if (state.stage === STAGES.FINISHED || state.stage === STAGES.BOSS_WON) {
-      progress = completeLevel(progress, currentLevel);
-      syncTopControls();
-
-      const nextLvl = ALL_LEVELS.find((l) => l.id === currentLevel.id + 1);
-      if (nextLvl) {
+        optsRow.appendChild(b);
+      });
+      box.appendChild(optsRow);
+      tray.appendChild(box);
+    } else if (st === STAGES.REWARD) {
+      const nextHome = HOMES.find((h) => h.id === currentHome.id + 1);
+      if (nextHome) {
         const nextBtn = document.createElement("button");
         nextBtn.type = "button";
-        nextBtn.className = "big-action-btn green pulse";
-        nextBtn.textContent = "Next House ▶";
+        nextBtn.className = "big-btn green";
+        nextBtn.textContent = `Next Home ${nextHome.animal.emoji} ▶`;
         nextBtn.addEventListener("click", () => {
           audio.playPop();
-          startLevel(nextLvl.id);
+          startHome(nextHome.id);
         });
         tray.appendChild(nextBtn);
       }
-
       const mapBtn = document.createElement("button");
       mapBtn.type = "button";
-      mapBtn.className = "big-action-btn blue";
-      mapBtn.textContent = "Map 🗺️";
+      mapBtn.className = "big-btn blue";
+      mapBtn.textContent = "Forest Map 🌲";
       mapBtn.addEventListener("click", () => {
         audio.playPop();
         renderMapScreen();
       });
       tray.appendChild(mapBtn);
+    } else if (st === STAGES.BEAR_AMBUSH) {
+      tray.appendChild(makeCue("⭐", "Catch Stars! Dodge 🌰"));
+    } else if (st === STAGES.BEAR_REWARD) {
+      const goBtn = document.createElement("button");
+      goBtn.type = "button";
+      goBtn.className = "big-btn green";
+      goBtn.textContent = `+5 🪙 Cook Pizza! ${currentHome.animal.emoji}`;
+      goBtn.addEventListener("click", () => {
+        audio.playPop();
+        startHome(currentHome.id, true);
+      });
+      tray.appendChild(goBtn);
+    }
+  }
+
+  function handleChopTap() {
+    const res = state.performChop();
+    if (res) {
+      audio.playChop();
+      updateProgressBar();
+      if (res === "chop-done") {
+        audio.playStageChime();
+        syncPlayUI(true);
+      } else {
+        rebuildTray();
+      }
     }
   }
 
@@ -379,66 +399,62 @@
       }
     }
     draggingToppingId = null;
-    if (dragGhostEl) {
-      dragGhostEl.remove();
-      dragGhostEl = null;
-    }
+    if (dragGhostEl) { dragGhostEl.remove(); dragGhostEl = null; }
   }
 
   function handleCanvasAction(pos, dx = 0, dy = 0, isTap = false) {
-    if (state.stage === STAGES.DOUGH) {
-      const res = state.kneadAt(pos.x, pos.y, isTap ? 1.5 : 0.75);
+    const st = state.stage;
+    if (st === STAGES.DOUGH_MIX) {
+      const res = state.mixAt(pos.x, pos.y, isTap ? 1.2 : 0.65);
       if (res) {
-        audio.playKnead(state.doughProgress);
+        audio.playMix(state.mixProgress);
         updateProgressBar();
-        if (res === "stage-complete") {
-          audio.playStageChime();
-          syncPlayUI(true);
-        }
+        if (res === "stage-complete") { audio.playStageChime(); syncPlayUI(true); }
       }
-    } else if (state.stage === STAGES.SAUCE) {
+    } else if (st === STAGES.DOUGH_KNEAD) {
+      const res = state.kneadAt(pos.x, pos.y, isTap ? 1.2 : 0.65);
+      if (res) {
+        audio.playKnead(state.kneadProgress);
+        updateProgressBar();
+        if (res === "stage-complete") { audio.playStageChime(); syncPlayUI(true); }
+      }
+    } else if (st === STAGES.DOUGH_ROLL) {
+      const res = state.rollAt(pos.x, pos.y, isTap ? 1.2 : 0.65);
+      if (res) {
+        audio.playRoll(state.rollProgress);
+        updateProgressBar();
+        if (res === "stage-complete") { audio.playStageChime(); syncPlayUI(true); }
+      }
+    } else if ((st === STAGES.PREBAKE || st === STAGES.FINAL_BAKE) && isTap) {
+      if (state.tapFire()) audio.playFire();
+    } else if (st === STAGES.SAUCE) {
       const res = state.spreadSauceAt(pos.x, pos.y);
       if (res) {
         audio.playSauce();
         updateProgressBar();
-        if (res === "stage-complete") {
-          audio.playStageChime();
-          syncPlayUI(true);
-        }
+        if (res === "stage-complete") { audio.playStageChime(); syncPlayUI(true); }
       }
-    } else if (state.stage === STAGES.TOPPINGS && isTap) {
+    } else if (st === STAGES.CHOP && isTap) {
+      handleChopTap();
+    } else if (st === STAGES.TOPPINGS && isTap) {
       if (state.placeToppingAt(pos.x, pos.y)) {
         audio.playPop();
         renderOrderBar();
         updateProgressBar();
         rebuildTray();
       }
-    } else if (state.stage === STAGES.CHEESE) {
+    } else if (st === STAGES.CHEESE) {
       const res = isTap ? state.sprinkleTapAt(pos.x, pos.y) : state.moveShaker(pos.x, pos.y, dx, dy);
       if (res) {
         audio.playShake();
         updateProgressBar();
-        if (res === "stage-complete") {
-          audio.playStageChime();
-          syncPlayUI(true);
-        }
+        if (res === "stage-complete") { audio.playStageChime(); syncPlayUI(true); }
       }
-    } else if (state.stage === STAGES.BAKING && state.bakingTime === 0 && isTap) {
-      if (state.startBaking()) {
-        audio.playBakeStart();
-        rebuildTray();
-      }
-    } else if (state.stage === STAGES.BOSS) {
+    } else if (st === STAGES.BEAR_AMBUSH) {
       if (isTap) {
-        const res = state.tapBossCanvas(pos.x, pos.y);
-        if (res === "boss-catch") {
-          audio.playPop();
-          renderOrderBar();
-          updateProgressBar();
-        } else if (res === "boss-won") {
-          audio.playFanfare();
-          syncPlayUI(true);
-        }
+        const res = state.tapBearCanvas(pos.x, pos.y);
+        if (res === "bear-catch") { audio.playPop(); renderOrderBar(); updateProgressBar(); }
+        else if (res === "bear-battle-won") { audio.playStageChime(); syncPlayUI(true); }
       } else {
         state.setCatTargetX(pos.x);
       }
@@ -450,9 +466,7 @@
     audio.unlock();
     if (activePointerId !== null) return;
     activePointerId = e.pointerId;
-    if (canvas.setPointerCapture) {
-      try { canvas.setPointerCapture(e.pointerId); } catch {}
-    }
+    if (canvas.setPointerCapture) { try { canvas.setPointerCapture(e.pointerId); } catch {} }
     const pos = renderer.toWorldPos(e.clientX, e.clientY);
     lastWorldPos = pos;
     if (state.stage === STAGES.CHEESE) state.shaker.grabbed = true;
@@ -464,7 +478,7 @@
     const pos = renderer.toWorldPos(e.clientX, e.clientY);
     const dx = lastWorldPos ? pos.x - lastWorldPos.x : 0;
     const dy = lastWorldPos ? pos.y - lastWorldPos.y : 0;
-    if (Math.hypot(dx, dy) >= 5) {
+    if (Math.hypot(dx, dy) >= 6) {
       lastWorldPos = pos;
       handleCanvasAction(pos, dx, dy, false);
     }
@@ -488,25 +502,10 @@
   window.addEventListener("pointerup", clearTrayDrag);
   window.addEventListener("pointercancel", clearTrayDrag);
 
-  mapBackBtn.addEventListener("click", () => {
-    audio.playPop();
-    renderMapScreen();
-  });
-
-  restartBtn.addEventListener("click", () => {
-    audio.playPop();
-    startLevel(currentLevel.id);
-  });
-
-  soundBtn.addEventListener("click", () => {
-    audio.toggleMute();
-    syncTopControls();
-  });
-
-  musicBtn.addEventListener("click", () => {
-    audio.toggleMusic();
-    syncTopControls();
-  });
+  mapBackBtn.addEventListener("click", () => { audio.playPop(); renderMapScreen(); });
+  restartBtn.addEventListener("click", () => { audio.playPop(); startHome(currentHome.id, true); });
+  soundBtn.addEventListener("click", () => { audio.toggleMute(); syncTopBar(); });
+  musicBtn.addEventListener("click", () => { audio.toggleMusic(); syncTopBar(); });
 
   function loop(nowMs) {
     const dt = (nowMs - lastFrameMs) / 1000;
@@ -514,19 +513,21 @@
 
     if (inPlayMode) {
       const ev = state.step(dt);
-      if (ev === "baked" || ev === "boss-won") {
-        audio.playFanfare();
+      if (state.stage === STAGES.PREBAKE || state.stage === STAGES.FINAL_BAKE) {
+        updateProgressBar();
+      }
+      if (ev === "stage-complete" || ev === "ready-puzzle" || ev === "bear-battle-won") {
+        audio.playStageChime();
         syncPlayUI(true);
-      } else if (ev === "boss-catch") {
+      } else if (ev === "bear-catch") {
         audio.playPop();
         renderOrderBar();
         updateProgressBar();
-      } else if (ev === "boss-wiggle") {
-        audio.playKnead(20);
+      } else if (ev === "bear-hop") {
+        audio.playBoop();
       }
-      renderer.render(state, nowMs / 1000, lastWorldPos, progress);
+      renderer.render(state, nowMs / 1000, lastWorldPos, save);
     }
-
     rafId = requestAnimationFrame(loop);
   }
 

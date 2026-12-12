@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Cat's Pizza Adventure &bull; KidZone Arcade</title>
+  <title>Forest Cat Pizza &bull; KidZone Arcade</title>
   <link rel="icon" type="image/svg+xml" href="../../assets/icon-pizza.svg?b=__BUILD_ID__" />
   <link rel="stylesheet" href="styles.css?b=__BUILD_ID__" />
 </head>
@@ -11,34 +11,34 @@
   <div class="app">
     <header class="topbar">
       <a id="homeLink" class="back-link" href="../../index.html" aria-label="Back to Arcade">🏠 Arcade</a>
-      <button id="mapBackBtn" class="back-link hidden" type="button" aria-label="Back to Map">🗺️ Map</button>
-      <div class="star-pill" aria-label="Golden Stars">⭐ <span id="starCount">0</span></div>
+      <button id="mapBackBtn" class="back-link hidden" type="button" aria-label="Back to Forest Map">🌲 Map</button>
+      <div class="rewards-row">
+        <span class="pill medal-pill" aria-label="Medals">🏅 <span id="medalCount">0</span></span>
+        <span class="pill coin-pill" aria-label="Coins">🪙 <span id="coinCount">0</span></span>
+      </div>
       <div class="top-actions">
         <button id="musicBtn" class="icon-btn" type="button" aria-label="Toggle Music">🎶</button>
         <button id="soundBtn" class="icon-btn" type="button" aria-label="Toggle Sound">🔊</button>
-        <button id="restartBtn" class="icon-btn hidden" type="button" aria-label="Restart Level">🔄</button>
+        <button id="restartBtn" class="icon-btn hidden" type="button" aria-label="Restart">🔄</button>
       </div>
     </header>
 
-    <!-- Neighborhood Adventure Map Screen -->
-    <section id="mapScreen" class="map-screen" aria-label="Neighborhood map">
-      <div class="cat-wardrobe">
-        <div id="catPreview" class="cat-preview" aria-label="Cat Chef"></div>
-        <div class="wardrobe-controls">
-          <div id="hatRow" class="swatch-row" aria-label="Cat hats"></div>
-          <div id="furRow" class="swatch-row" aria-label="Cat fur colors"></div>
-        </div>
+    <!-- 30-Home Forest Path Map -->
+    <section id="mapScreen" class="map-screen" aria-label="Forest path map">
+      <div class="costume-bar">
+        <span id="catBadge" class="cat-badge" aria-label="Cat Chef">😺</span>
+        <div id="costumeList" class="costume-list" aria-label="Cat costumes"></div>
       </div>
 
-      <div id="neighborhoodList" class="neighborhood-list"></div>
+      <div id="forestPath" class="forest-path" aria-label="30 Animal Homes"></div>
       <div class="build-tag">Build __BUILD_ID__</div>
     </section>
 
-    <!-- Tactile Cooking & Boss Play Screen -->
+    <!-- Tactile Cooking, Fire Control, Chop, Bear Ambush & Puzzle Screen -->
     <section id="playScreen" class="play-screen hidden" aria-label="Pizza kitchen">
       <div class="order-bar">
-        <div id="customerAvatar" class="customer-avatar" aria-hidden="true"></div>
-        <div id="orderBubble" class="order-bubble" aria-label="Customer order"></div>
+        <div id="residentAvatar" class="resident-avatar" aria-hidden="true">🐰</div>
+        <div id="orderBubble" class="order-bubble" aria-label="Visual order"></div>
       </div>
 
       <div class="progress-wrap" aria-hidden="true">
@@ -46,11 +46,11 @@
       </div>
 
       <main class="stage">
-        <canvas id="pizzaCanvas" width="400" height="400" aria-label="Interactive pizza board"></canvas>
+        <canvas id="pizzaCanvas" width="400" height="400" aria-label="Interactive game canvas"></canvas>
         <div id="handHint" class="hand-hint" aria-hidden="true">👆</div>
       </main>
 
-      <section id="tray" class="tray" aria-label="Ingredients and actions"></section>
+      <section id="tray" class="tray" aria-label="Controls and ingredients"></section>
     </section>
   </div>
 

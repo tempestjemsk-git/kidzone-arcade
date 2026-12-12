@@ -1,6 +1,6 @@
-// Web Audio API synthesizer + optional gentle melody for Pizza Party
+// Playful Web Audio API synthesizer + optional gentle forest melody + persistent mute
 (function (root) {
-  const MUTE_KEY = "kidzone_pizza_muted";
+  const MUTE_KEY = "kidzone_forest_pizza_muted";
 
   class PizzaAudio {
     constructor() {
@@ -9,7 +9,7 @@
       this.musicEnabled = false;
       this._musicTimer = null;
       this._noteIndex = 0;
-      this._melody = [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 659.25, 523.25];
+      this._melody = [523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 659.25];
     }
 
     unlock() {
@@ -22,19 +22,14 @@
         if (this.ctx && this.ctx.state === "suspended") {
           this.ctx.resume().catch(() => {});
         }
-      } catch {
-        // Ignore audio restrictions
-      }
+      } catch {}
     }
 
     toggleMute() {
       this.muted = !this.muted;
       localStorage.setItem(MUTE_KEY, this.muted ? "1" : "0");
-      if (this.muted) {
-        this.stopMusic();
-      } else {
-        this.unlock();
-      }
+      if (this.muted) this.stopMusic();
+      else this.unlock();
       return this.muted;
     }
 
@@ -54,10 +49,9 @@
       if (this.muted || !this.musicEnabled) return;
       this._musicTimer = setInterval(() => {
         if (this.muted || !this.musicEnabled) return;
-        const freq = this._melody[this._noteIndex % this._melody.length];
-        this._noteIndex++;
-        this._tone(freq, 0.16, "triangle", 0.025);
-      }, 420);
+        const f = this._melody[this._noteIndex++ % this._melody.length];
+        this._tone(f, 0.16, "triangle", 0.025);
+      }, 440);
     }
 
     stopMusic() {
@@ -83,39 +77,27 @@
         gain.connect(this.ctx.destination);
         osc.start(now);
         osc.stop(now + duration);
-      } catch {
-        // Ignore audio errors
-      }
+      } catch {}
     }
 
-    playKnead(progress) {
-      this._tone(180 + progress * 1.4, 0.07, "sine", 0.09);
-    }
-
-    playSauce() {
-      this._tone(290 + Math.random() * 50, 0.05, "triangle", 0.05);
-    }
-
-    playPop() {
-      this._tone(440 + Math.random() * 140, 0.08, "sine", 0.09);
-    }
-
-    playShake() {
-      this._tone(620 + Math.random() * 160, 0.035, "triangle", 0.045);
-    }
-
+    playMix(p) { this._tone(210 + p * 1.1, 0.06, "sine", 0.07); }
+    playKnead(p) { this._tone(175 + p * 1.3, 0.07, "sine", 0.09); }
+    playRoll(p) { this._tone(240 + p * 1.0, 0.06, "triangle", 0.07); }
+    playFire() { this._tone(160 + Math.random() * 60, 0.09, "triangle", 0.08); }
+    playSauce() { this._tone(280 + Math.random() * 50, 0.05, "triangle", 0.05); }
+    playChop() { this._tone(540 + Math.random() * 80, 0.055, "square", 0.05); }
+    playPop() { this._tone(440 + Math.random() * 140, 0.08, "sine", 0.09); }
+    playShake() { this._tone(620 + Math.random() * 160, 0.035, "triangle", 0.045); }
+    playBoop() { this._tone(220, 0.1, "sine", 0.07); }
     playStageChime() {
       this._tone(523.25, 0.12, "triangle", 0.09);
       setTimeout(() => this._tone(659.25, 0.15, "triangle", 0.09), 90);
     }
-
-    playBakeStart() {
-      this._tone(220, 0.25, "triangle", 0.08);
-    }
-
-    playFanfare() {
+    playKissAndMedal() {
+      this._tone(680, 0.07, "sine", 0.09);
+      setTimeout(() => this._tone(880, 0.09, "sine", 0.09), 70);
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-        setTimeout(() => this._tone(f, 0.2, "triangle", 0.1), i * 110);
+        setTimeout(() => this._tone(f, 0.18, "triangle", 0.1), 180 + i * 105);
       });
     }
 
