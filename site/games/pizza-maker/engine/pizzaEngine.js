@@ -2,19 +2,21 @@
   const canvas = document.getElementById("pizzaCanvas");
   const ctx = canvas.getContext("2d");
   const tray = document.getElementById("tray");
-  const promptEmoji = document.getElementById("promptEmoji");
-  const promptText = document.getElementById("promptText");
-  const prevBtn = document.getElementById("prevBtn");
-  const nextBtn = document.getElementById("nextBtn");
-  const soundBtn = document.getElementById("soundBtn");
+  const progressFill = document.getElementById("progressFill");
+  const handHint = document.getElementById("handHint");
   const ovenGlow = document.getElementById("ovenGlow");
   const confettiLayer = document.getElementById("confettiLayer");
+  const soundBtn = document.getElementById("soundBtn");
+  const restartBtn = document.getElementById("restartBtn");
   const stepDots = Array.from(document.querySelectorAll(".step-dot"));
+
+  const CX = canvas.width / 2;
+  const CY = canvas.height / 2;
 
   let soundEnabled = true;
   let audioCtx = null;
 
-  function playSound(freq, duration = 0.09, type = "sine") {
+  function playSound(freq, duration = 0.08, type = "sine") {
     if (!soundEnabled) return;
     try {
       if (!audioCtx) {
@@ -24,7 +26,7 @@
       const gain = audioCtx.createGain();
       osc.type = type;
       osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.09, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
       osc.connect(gain);
       gain.connect(audioCtx.destination);
@@ -41,24 +43,6 @@
     });
   }
 
-  const BASES = [
-    { id: "classic", label: "Classic", emoji: "🫓", color: "#f3c68f", rim: "#d99b52" },
-    { id: "golden", label: "Golden", emoji: "🥯", color: "#fcd34d", rim: "#d97706" },
-    { id: "wheat", label: "Wheat", emoji: "🌾", color: "#d6a374", rim: "#925e32" },
-  ];
-
-  const SAUCES = [
-    { id: "tomato", label: "Tomato", emoji: "🍅", color: "#ef4444" },
-    { id: "alfredo", label: "Creamy", emoji: "🥛", color: "#fef3c7" },
-    { id: "bbq", label: "Sweet BBQ", emoji: "🍯", color: "#9a3412" },
-  ];
-
-  const CHEESES = [
-    { id: "mozzarella", label: "Mozzarella", emoji: "🧀", color: "#fef08a" },
-    { id: "cheddar", label: "Cheddar", emoji: "🟧", color: "#facc15" },
-    { id: "rainbow", label: "Fun Mix", emoji: "🌈", color: "#fde047" },
-  ];
-
   const TOPPINGS = [
     { id: "pepperoni", label: "Pepperoni", emoji: "🍕" },
     { id: "mushroom", label: "Mushroom", emoji: "🍄" },
@@ -69,90 +53,139 @@
   ];
 
   const state = {
-    step: 0,
-    base: BASES[0],
-    sauce: null,
-    cheese: null,
+    step: 0, // 0: dough, 1: sauce, 2: toppings, 3: cheese, 4: bake, 5: finish
+    doughProgress: 0, // 0..100
+    sauceSpots: [], // { x, y, r }
+    selectedTopping: TOPPINGS[0],
     toppings: [], // { emoji, x, y }
+    cheeseParticles: [], // { x, y, vx, vy, size }
+    cheeseProgress: 0, // 0..100
     baked: false,
-    baking: false,
+    isPointerDown: false,
+    lastPointer: null,
   };
 
-  function drawPizza() {
-    const cx = canvas.width / 2;
-    const cy = canvas.height / 2;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  function resetGame() {
+    state.step = 0;
+    state.doughProgress = 0;
+    state.sauceSpots = [];
+    state.selectedTopping = TOPPINGS[0];
+    state.toppings = [];
+    state.cheeseParticles = [];
+    state.cheeseProgress = 0;
+    state.baked = false;
+    state.isPointerDown = false;
+    state.lastPointer = null;
+    ovenGlow.classList.add("hidden");
+    confettiLayer.innerHTML = "";
+    updateUI();
+    draw();
+  }
 
-    // Plate shadow
-    ctx.fillStyle = "rgba(0,0,0,0.08)";
-    ctx.beginPath();
-    ctx.arc(cx, cy + 6, 146, 0, Math.PI * 2);
-    ctx.fill();
+  function setProgress(pct) {
+    progressFill.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+  }
 
-    // Crust rim
-    ctx.fillStyle = state.baked ? "#b45309" : state.base.rim;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 140, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Inner dough
-    ctx.fillStyle = state.base.color;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 120, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Sauce
-    if (state.sauce) {
-      ctx.fillStyle = state.sauce.color;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 110, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Cheese
-    if (state.cheese) {
-      ctx.fillStyle = state.cheese.color;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 102, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Toppings
-    ctx.font = "28px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    state.toppings.forEach((t) => {
-      ctx.fillText(t.emoji, t.x, t.y);
+  function updateUI() {
+    stepDots.forEach((dot, idx) => {
+      dot.classList.toggle("active", idx === state.step);
+      dot.classList.toggle("done", idx < state.step);
     });
-  }
 
-  function addToppingAt(emoji, x, y) {
-    const cx = canvas.width / 2;
-    const cy = canvas.height / 2;
-    const dx = x - cx;
-    const dy = y - cy;
-    if (Math.hypot(dx, dy) > 95) {
-      const angle = Math.atan2(dy, dx);
-      x = cx + Math.cos(angle) * 85;
-      y = cy + Math.sin(angle) * 85;
+    tray.innerHTML = "";
+    handHint.classList.remove("hidden");
+
+    if (state.step === 0) {
+      setProgress(state.doughProgress);
+    } else if (state.step === 1) {
+      setProgress((state.sauceSpots.length / 26) * 100);
+    } else if (state.step === 2) {
+      handHint.classList.add("hidden");
+      setProgress(Math.min(100, state.toppings.length * 20));
+      TOPPINGS.forEach((t) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `ing-btn${state.selectedTopping.id === t.id ? " selected" : ""}`;
+        btn.innerHTML = `<span class="ing-emoji">${t.emoji}</span><span>${t.label}</span>`;
+        btn.draggable = true;
+        btn.addEventListener("click", () => {
+          state.selectedTopping = t;
+          playSound(360, 0.06);
+          updateUI();
+        });
+        btn.addEventListener("dragstart", (e) => {
+          state.selectedTopping = t;
+          e.dataTransfer.setData("text/plain", t.emoji);
+        });
+        tray.appendChild(btn);
+      });
+
+      if (state.toppings.length > 0) {
+        const cheeseBtn = document.createElement("button");
+        cheeseBtn.type = "button";
+        cheeseBtn.className = "big-action-btn";
+        cheeseBtn.textContent = "Add Cheese! 🧀";
+        cheeseBtn.addEventListener("click", () => {
+          state.step = 3;
+          playSound(493.88, 0.1);
+          updateUI();
+          draw();
+        });
+        tray.appendChild(cheeseBtn);
+      }
+    } else if (state.step === 3) {
+      setProgress(state.cheeseProgress);
+      const hintBadge = document.createElement("div");
+      hintBadge.className = "ing-btn selected";
+      hintBadge.innerHTML = `<span class="ing-emoji">🧀</span><span>Shake!</span>`;
+      tray.appendChild(hintBadge);
+    } else if (state.step === 4) {
+      handHint.classList.add("hidden");
+      setProgress(100);
+      const bakeBtn = document.createElement("button");
+      bakeBtn.type = "button";
+      bakeBtn.className = "big-action-btn";
+      bakeBtn.textContent = "Bake Pizza! 🔥";
+      bakeBtn.addEventListener("click", startBaking);
+      tray.appendChild(bakeBtn);
+    } else if (state.step === 5) {
+      handHint.classList.add("hidden");
+      setProgress(100);
+      const againBtn = document.createElement("button");
+      againBtn.type = "button";
+      againBtn.className = "big-action-btn green";
+      againBtn.textContent = "Play Again 🔄";
+      againBtn.addEventListener("click", resetGame);
+
+      const homeLink = document.createElement("a");
+      homeLink.className = "big-action-btn blue";
+      homeLink.href = "../../index.html";
+      homeLink.textContent = "Arcade 🏠";
+
+      tray.appendChild(againBtn);
+      tray.appendChild(homeLink);
     }
-    state.toppings.push({ emoji, x, y });
-    playSound(440 + Math.random() * 180, 0.08);
-    drawPizza();
   }
 
-  function addRandomTopping(emoji) {
-    const angle = Math.random() * Math.PI * 2;
-    const radius = Math.random() * 82;
-    const x = canvas.width / 2 + Math.cos(angle) * radius;
-    const y = canvas.height / 2 + Math.sin(angle) * radius;
-    addToppingAt(emoji, x, y);
+  function startBaking() {
+    tray.innerHTML = "";
+    ovenGlow.classList.remove("hidden");
+    playSound(220, 0.25, "triangle");
+    setTimeout(() => {
+      ovenGlow.classList.add("hidden");
+      state.baked = true;
+      state.step = 5;
+      draw();
+      playFanfare();
+      launchConfetti();
+      updateUI();
+    }, 1500);
   }
 
   function launchConfetti() {
     confettiLayer.innerHTML = "";
     const icons = ["🎉", "🍕", "⭐", "🎈", "✨"];
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 20; i++) {
       const el = document.createElement("span");
       el.className = "confetti";
       el.textContent = icons[i % icons.length];
@@ -162,140 +195,155 @@
     }
   }
 
-  function renderStep() {
-    stepDots.forEach((dot, idx) => {
-      dot.classList.toggle("active", idx === state.step);
-      dot.classList.toggle("done", idx < state.step);
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Plate shadow
+    ctx.fillStyle = "rgba(0,0,0,0.08)";
+    ctx.beginPath();
+    ctx.arc(CX, CY + 6, 152, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dough radius grows from 78 to 145 as kneaded
+    const doughRadius = 78 + (state.doughProgress / 100) * 67;
+    ctx.fillStyle = state.baked ? "#b45309" : "#d99b52";
+    ctx.beginPath();
+    ctx.arc(CX, CY, doughRadius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = state.baked ? "#f59e0b" : "#f3c68f";
+    ctx.beginPath();
+    ctx.arc(CX, CY, Math.max(60, doughRadius - 18), 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sauce spots
+    ctx.fillStyle = "#ef4444";
+    state.sauceSpots.forEach((s) => {
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
     });
 
-    ovenGlow.classList.add("hidden");
-    prevBtn.classList.toggle("hidden", state.step === 0 || state.step === 5);
-    nextBtn.classList.remove("hidden");
-    tray.innerHTML = "";
+    // Toppings
+    ctx.font = "30px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    state.toppings.forEach((t) => {
+      ctx.fillText(t.emoji, t.x, t.y);
+    });
+
+    // Cheese particles
+    ctx.fillStyle = state.baked ? "#fde047" : "#fef08a";
+    state.cheeseParticles.forEach((c) => {
+      ctx.beginPath();
+      ctx.roundRect(c.x - c.size / 2, c.y - 2, c.size, 4, 2);
+      ctx.fill();
+    });
+  }
+
+  function getCanvasPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+      y: ((e.clientY - rect.top) / rect.height) * canvas.height,
+    };
+  }
+
+  function handleInteraction(pos) {
+    const dist = Math.hypot(pos.x - CX, pos.y - CY);
+    if (dist > 148) return;
 
     if (state.step === 0) {
-      promptEmoji.textContent = "🫓";
-      promptText.textContent = "Pick your pizza crust!";
-      nextBtn.textContent = "Next →";
-      BASES.forEach((b) => {
-        const btn = makeIngBtn(b.emoji, b.label, state.base.id === b.id, () => {
-          state.base = b;
-          playSound(330, 0.08);
-          renderStep();
-          drawPizza();
-        });
-        tray.appendChild(btn);
-      });
+      state.doughProgress = Math.min(100, state.doughProgress + 7);
+      playSound(240 + state.doughProgress, 0.05);
+      setProgress(state.doughProgress);
+      draw();
+      if (state.doughProgress >= 100) {
+        state.step = 1;
+        playSound(523.25, 0.12, "triangle");
+        updateUI();
+      }
     } else if (state.step === 1) {
-      promptEmoji.textContent = "🍅";
-      promptText.textContent = "Spread yummy sauce!";
-      nextBtn.textContent = "Next →";
-      SAUCES.forEach((s) => {
-        const btn = makeIngBtn(s.emoji, s.label, state.sauce?.id === s.id, () => {
-          state.sauce = s;
-          playSound(392, 0.09);
-          renderStep();
-          drawPizza();
-        });
-        tray.appendChild(btn);
-      });
-    } else if (state.step === 2) {
-      promptEmoji.textContent = "🧀";
-      promptText.textContent = "Sprinkle melty cheese!";
-      nextBtn.textContent = "Next →";
-      CHEESES.forEach((c) => {
-        const btn = makeIngBtn(c.emoji, c.label, state.cheese?.id === c.id, () => {
-          state.cheese = c;
-          playSound(493.88, 0.09);
-          renderStep();
-          drawPizza();
-        });
-        tray.appendChild(btn);
-      });
+      if (dist <= 118) {
+        state.sauceSpots.push({ x: pos.x, y: pos.y, r: 22 });
+        playSound(320 + Math.random() * 60, 0.04);
+        setProgress((state.sauceSpots.length / 26) * 100);
+        draw();
+        if (state.sauceSpots.length >= 26) {
+          state.step = 2;
+          playSound(587.33, 0.12, "triangle");
+          updateUI();
+        }
+      }
     } else if (state.step === 3) {
-      promptEmoji.textContent = "🍄";
-      promptText.textContent = "Tap or drag toppings!";
-      nextBtn.textContent = "Bake! 🔥";
-      TOPPINGS.forEach((t) => {
-        const btn = makeIngBtn(t.emoji, t.label, false, () => addRandomTopping(t.emoji));
-        btn.draggable = true;
-        btn.addEventListener("dragstart", (e) => {
-          e.dataTransfer.setData("text/plain", t.emoji);
+      for (let i = 0; i < 4; i++) {
+        state.cheeseParticles.push({
+          x: pos.x + (Math.random() - 0.5) * 44,
+          y: pos.y + (Math.random() - 0.5) * 44,
+          size: 8 + Math.random() * 6,
         });
-        tray.appendChild(btn);
-      });
-    } else if (state.step === 4) {
-      promptEmoji.textContent = "🔥";
-      promptText.textContent = "Baking your pizza...";
-      ovenGlow.classList.remove("hidden");
-      nextBtn.classList.add("hidden");
-      prevBtn.classList.add("hidden");
-      playSound(220, 0.25, "triangle");
-      setTimeout(() => {
-        state.baked = true;
-        state.step = 5;
-        drawPizza();
-        playFanfare();
-        launchConfetti();
-        renderStep();
-      }, 1500);
-    } else if (state.step === 5) {
-      promptEmoji.textContent = "🎉";
-      promptText.textContent = "Yum! Your pizza is ready!";
-      nextBtn.textContent = "Play Again 🍕";
+      }
+      state.cheeseProgress = Math.min(100, state.cheeseProgress + 5);
+      playSound(460 + Math.random() * 100, 0.04);
+      setProgress(state.cheeseProgress);
+      draw();
+      if (state.cheeseProgress >= 100) {
+        state.step = 4;
+        playSound(659.25, 0.14, "triangle");
+        updateUI();
+      }
     }
   }
 
-  function makeIngBtn(emoji, label, selected, onClick) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = `ing-btn${selected ? " selected" : ""}`;
-    btn.innerHTML = `<span class="ing-emoji">${emoji}</span><span>${label}</span>`;
-    btn.addEventListener("click", onClick);
-    return btn;
-  }
+  canvas.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    state.isPointerDown = true;
+    const pos = getCanvasPos(e);
+    state.lastPointer = pos;
+    if (state.step === 2) {
+      if (Math.hypot(pos.x - CX, pos.y - CY) <= 115) {
+        state.toppings.push({ emoji: state.selectedTopping.emoji, x: pos.x, y: pos.y });
+        playSound(440 + Math.random() * 140, 0.07);
+        draw();
+        updateUI();
+      }
+    } else {
+      handleInteraction(pos);
+    }
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (!state.isPointerDown) return;
+    const pos = getCanvasPos(e);
+    if (state.lastPointer && Math.hypot(pos.x - state.lastPointer.x, pos.y - state.lastPointer.y) > 10) {
+      state.lastPointer = pos;
+      handleInteraction(pos);
+    }
+  });
+
+  window.addEventListener("pointerup", () => {
+    state.isPointerDown = false;
+  });
 
   canvas.addEventListener("dragover", (e) => e.preventDefault());
   canvas.addEventListener("drop", (e) => {
     e.preventDefault();
-    if (state.step !== 3) return;
-    const emoji = e.dataTransfer.getData("text/plain");
-    if (!emoji) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
-    const y = ((e.clientY - rect.top) / rect.height) * canvas.height;
-    addToppingAt(emoji, x, y);
-  });
-
-  prevBtn.addEventListener("click", () => {
-    if (state.step > 0) {
-      state.step--;
-      renderStep();
+    if (state.step !== 2) return;
+    const emoji = e.dataTransfer.getData("text/plain") || state.selectedTopping.emoji;
+    const pos = getCanvasPos(e);
+    if (Math.hypot(pos.x - CX, pos.y - CY) <= 115) {
+      state.toppings.push({ emoji, x: pos.x, y: pos.y });
+      playSound(440 + Math.random() * 140, 0.07);
+      draw();
+      updateUI();
     }
-  });
-
-  nextBtn.addEventListener("click", () => {
-    if (state.step === 5) {
-      state.step = 0;
-      state.base = BASES[0];
-      state.sauce = null;
-      state.cheese = null;
-      state.toppings = [];
-      state.baked = false;
-      confettiLayer.innerHTML = "";
-      drawPizza();
-      renderStep();
-      return;
-    }
-    state.step++;
-    renderStep();
   });
 
   soundBtn.addEventListener("click", () => {
     soundEnabled = !soundEnabled;
     soundBtn.textContent = soundEnabled ? "🔊" : "🔇";
   });
+  restartBtn.addEventListener("click", resetGame);
 
-  drawPizza();
-  renderStep();
+  resetGame();
 })();

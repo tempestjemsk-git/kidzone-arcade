@@ -9,37 +9,35 @@
 <body>
   <div class="app">
     <header class="topbar">
-      <a class="back-link" href="../../index.html" aria-label="Back to Arcade">&larr; Arcade</a>
+      <a class="back-link" href="../../index.html" aria-label="Back to Arcade">🏠 Arcade</a>
       <h1>🍕 Pizza Party</h1>
-      <button id="soundBtn" class="icon-btn" type="button" aria-label="Toggle Sound">🔊</button>
+      <div class="top-actions">
+        <button id="soundBtn" class="icon-btn" type="button" aria-label="Toggle Sound">🔊</button>
+        <button id="restartBtn" class="icon-btn" type="button" aria-label="Restart Pizza">🔄</button>
+      </div>
     </header>
 
-    <nav class="steps-bar" aria-label="Pizza steps">
+    <nav class="steps-bar" aria-label="Pizza progress">
       <span class="step-dot active" data-step="0">🫓</span>
       <span class="step-dot" data-step="1">🍅</span>
-      <span class="step-dot" data-step="2">🧀</span>
-      <span class="step-dot" data-step="3">🍄</span>
+      <span class="step-dot" data-step="2">🍄</span>
+      <span class="step-dot" data-step="3">🧀</span>
       <span class="step-dot" data-step="4">🔥</span>
       <span class="step-dot" data-step="5">🎉</span>
     </nav>
 
-    <div id="promptBanner" class="prompt-banner">
-      <span id="promptEmoji" class="prompt-emoji">🫓</span>
-      <span id="promptText" class="prompt-text">Pick your pizza crust!</span>
+    <div class="progress-wrap" aria-hidden="true">
+      <div id="progressFill" class="progress-fill"></div>
     </div>
 
     <main class="stage">
       <div id="ovenGlow" class="oven-glow hidden"></div>
-      <canvas id="pizzaCanvas" width="320" height="320" aria-label="Your pizza"></canvas>
+      <canvas id="pizzaCanvas" width="340" height="340" aria-label="Interactive pizza"></canvas>
+      <div id="handHint" class="hand-hint" aria-hidden="true">👆</div>
       <div id="confettiLayer" class="confetti-layer" aria-hidden="true"></div>
     </main>
 
-    <section id="tray" class="tray" aria-label="Ingredients"></section>
-
-    <footer class="actions">
-      <button id="prevBtn" class="nav-btn secondary hidden" type="button">&larr; Back</button>
-      <button id="nextBtn" class="nav-btn primary" type="button">Next &rarr;</button>
-    </footer>
+    <section id="tray" class="tray" aria-label="Ingredients and actions"></section>
   </div>
 
   <script src="engine/pizzaEngine.js"></script>

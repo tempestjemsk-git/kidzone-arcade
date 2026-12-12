@@ -1,15 +1,15 @@
 :root {
-  --bg: #fef9c3;
   --surface: #ffffff;
   --text: #1e293b;
   --muted: #475569;
-  --radius: 26px;
+  --radius: 20px;
 }
 
 * {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -19,13 +19,13 @@ body {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding: 1.25rem;
+  padding: 1rem;
 }
 
 .hero {
   text-align: center;
-  max-width: 660px;
-  margin: 0.75rem auto 1.75rem;
+  max-width: 600px;
+  margin: 0.4rem auto 1.25rem;
 }
 
 .hero-badge {
@@ -33,41 +33,52 @@ body {
   background: #ffffff;
   color: #0284c7;
   font-weight: 900;
-  font-size: 0.8rem;
+  font-size: 0.72rem;
   letter-spacing: 0.06em;
-  padding: 0.4rem 0.95rem;
+  padding: 0.3rem 0.8rem;
   border-radius: 999px;
   border: 2px solid #7dd3fc;
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.5rem;
 }
 
 .hero h1 {
-  font-size: clamp(2.1rem, 6vw, 3.2rem);
+  font-size: clamp(1.85rem, 5vw, 2.8rem);
   font-weight: 900;
   color: #0f172a;
-  text-shadow: 0 3px 0 rgba(255, 255, 255, 0.8);
-  margin-bottom: 0.45rem;
+  text-shadow: 0 3px 0 rgba(255, 255, 255, 0.85);
+  margin-bottom: 0.25rem;
 }
 
 .hero p {
   color: var(--muted);
-  font-size: 1.05rem;
+  font-size: 0.98rem;
   font-weight: 700;
 }
 
-.games-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 1.35rem;
+.catalog {
   width: 100%;
-  max-width: 920px;
+  max-width: 960px;
   margin: 0 auto;
   flex: 1;
 }
 
+.games-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+  align-items: start;
+}
+
 @media (min-width: 640px) {
   .games-grid {
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.15rem;
+  }
+}
+
+@media (min-width: 900px) {
+  .games-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
@@ -75,22 +86,22 @@ body {
   display: flex;
   flex-direction: column;
   background: var(--surface);
-  border: 4px solid #ffffff;
+  border: 3px solid #ffffff;
   border-radius: var(--radius);
   overflow: hidden;
   text-decoration: none;
   color: inherit;
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
-  transition: transform 0.16s ease;
+  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.12);
+  transition: transform 0.15s ease;
 }
 
 .game-card:hover,
 .game-card:active {
-  transform: translateY(-5px) scale(1.01);
+  transform: translateY(-4px);
 }
 
 .game-thumb {
-  height: 165px;
+  height: 112px;
   display: grid;
   place-items: center;
 }
@@ -104,21 +115,21 @@ body {
 }
 
 .pizza-preview {
-  font-size: 5rem;
-  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.2));
+  font-size: 3.6rem;
+  filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.18));
 }
 
 .mini-blocks {
   display: grid;
-  grid-template-columns: repeat(3, 30px);
-  gap: 7px;
+  grid-template-columns: repeat(3, 22px);
+  gap: 5px;
 }
 
 .b {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.25);
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.25);
 }
 
 .b-cyan { background: #22d3ee; }
@@ -128,53 +139,45 @@ body {
 .b-orange { background: #fb923c; }
 
 .game-info {
-  padding: 1.2rem;
+  padding: 0.75rem;
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
-  flex: 1;
+  gap: 0.35rem;
 }
 
 .tag {
   align-self: flex-start;
   background: #f1f5f9;
   color: #334155;
-  font-size: 0.78rem;
+  font-size: 0.7rem;
   font-weight: 800;
-  padding: 0.25rem 0.65rem;
+  padding: 0.2rem 0.55rem;
   border-radius: 999px;
 }
 
 .game-info h2 {
-  font-size: 1.4rem;
+  font-size: 1.05rem;
   font-weight: 900;
 }
 
-.game-info p {
-  color: var(--muted);
-  font-size: 0.95rem;
-  line-height: 1.4;
-  flex: 1;
-}
-
 .play-btn {
-  margin-top: 0.6rem;
+  margin-top: 0.25rem;
   display: block;
   text-align: center;
   background: linear-gradient(135deg, #22c55e, #16a34a);
   color: #ffffff;
   font-weight: 900;
-  font-size: 1.1rem;
-  padding: 0.75rem 1.25rem;
+  font-size: 0.9rem;
+  padding: 0.5rem 0.75rem;
   border-radius: 999px;
-  box-shadow: 0 4px 0 #15803d;
+  box-shadow: 0 3px 0 #15803d;
 }
 
 .site-footer {
   text-align: center;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.82rem;
   font-weight: 700;
-  margin-top: 2rem;
-  padding-top: 0.75rem;
+  margin-top: 1.5rem;
+  padding-top: 0.5rem;
 }

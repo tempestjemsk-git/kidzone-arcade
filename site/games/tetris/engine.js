@@ -5,13 +5,13 @@
 
   const COLORS = [
     null,
-    "#22d3ee", // I - cyan
-    "#facc15", // O - yellow
-    "#c084fc", // T - purple
-    "#4ade80", // S - green
-    "#fb7185", // Z - coral
-    "#60a5fa", // J - blue
-    "#fb923c", // L - orange
+    "#22d3ee",
+    "#facc15",
+    "#c084fc",
+    "#4ade80",
+    "#fb7185",
+    "#60a5fa",
+    "#fb923c",
   ];
 
   const SHAPES = [
@@ -37,7 +37,9 @@
   const overlayTitle = document.getElementById("overlayTitle");
   const overlayText = document.getElementById("overlayText");
   const overlayBtn = document.getElementById("overlayBtn");
+  const overlayRestartBtn = document.getElementById("overlayRestartBtn");
   const pauseBtn = document.getElementById("pauseBtn");
+  const restartBtn = document.getElementById("restartBtn");
   const soundBtn = document.getElementById("soundBtn");
 
   let soundEnabled = true;
@@ -60,7 +62,7 @@
       osc.start();
       osc.stop(audioCtx.currentTime + duration);
     } catch {
-      // Ignore audio errors on restricted devices
+      // Ignore audio errors
     }
   }
 
@@ -201,7 +203,7 @@
     drawNext();
     if (collide(current, 0, 0)) {
       gameOver = true;
-      showOverlay("Game Over!", `Final Score: ${score}`, "Play Again");
+      showOverlay("Game Over!", `Final Score: ${score}`, "Play Again", false);
     }
   }
 
@@ -219,8 +221,6 @@
 
   function drawBoard() {
     ctx.clearRect(0, 0, boardCanvas.width, boardCanvas.height);
-
-    // Subtle grid
     ctx.strokeStyle = "rgba(255,255,255,0.04)";
     ctx.lineWidth = 1;
     for (let x = 1; x < COLS; x++) {
@@ -236,14 +236,12 @@
       ctx.stroke();
     }
 
-    // Locked blocks
     grid.forEach((row, y) => {
       row.forEach((val, x) => {
         if (val) drawBlock(ctx, x, y, val, BLOCK);
       });
     });
 
-    // Ghost piece
     let ghostY = current.y;
     while (!collide(current, 0, ghostY - current.y + 1)) {
       ghostY++;
@@ -254,7 +252,6 @@
       });
     });
 
-    // Active piece
     current.matrix.forEach((row, y) => {
       row.forEach((val, x) => {
         if (val) drawBlock(ctx, current.x + x, current.y + y, val, BLOCK);
@@ -274,10 +271,11 @@
     });
   }
 
-  function showOverlay(title, text, btnLabel) {
+  function showOverlay(title, text, btnLabel, showSecondary = true) {
     overlayTitle.textContent = title;
     overlayText.textContent = text;
     overlayBtn.textContent = btnLabel;
+    overlayRestartBtn.style.display = showSecondary ? "inline-block" : "none";
     overlay.classList.remove("hidden");
   }
 
@@ -303,28 +301,66 @@
     if (gameOver) return;
     paused = !paused;
     if (paused) {
-      showOverlay("Paused", "Take a breather!", "Resume");
+      showOverlay("Paused", "Take a breather!", "Resume", true);
     } else {
       hideOverlay();
     }
   }
 
+  // Press-and-hold helper for movement buttons
+  function bindHoldButton(id, action, intervalMs = 95) {
+    const el = document.getElementById(id);
+    let timer = null;
+    let repeat = null;
+
+    const start = (e) => {
+      e.preventDefault();
+      el.classList.add("pressed");
+      action();
+      clearTimeout(timer);
+      clearInterval(repeat);
+      timer = setTimeout(() => {
+        repeat = setInterval(action, intervalMs);
+      }, 210);
+    };
+
+    const stop = () => {
+      el.classList.remove("pressed");
+      clearTimeout(timer);
+      clearInterval(repeat);
+    };
+
+    el.addEventListener("pointerdown", start);
+    el.addEventListener("pointerup", stop);
+    el.addEventListener("pointercancel", stop);
+    el.addEventListener("pointerleave", stop);
+  }
+
+  bindHoldButton("btnLeft", () => move(-1));
+  bindHoldButton("btnRight", () => move(1));
+  bindHoldButton("btnDown", drop, 70);
+
+  document.getElementById("btnRotate").addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    rotate();
+  });
+  document.getElementById("btnDrop").addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    hardDrop();
+  });
+
   overlayBtn.addEventListener("click", () => {
     if (gameOver) resetGame();
     else togglePause();
   });
-
+  overlayRestartBtn.addEventListener("click", resetGame);
   pauseBtn.addEventListener("click", togglePause);
+  restartBtn.addEventListener("click", resetGame);
+
   soundBtn.addEventListener("click", () => {
     soundEnabled = !soundEnabled;
     soundBtn.textContent = soundEnabled ? "🔊" : "🔇";
   });
-
-  document.getElementById("btnLeft").addEventListener("click", () => move(-1));
-  document.getElementById("btnRight").addEventListener("click", () => move(1));
-  document.getElementById("btnRotate").addEventListener("click", rotate);
-  document.getElementById("btnDown").addEventListener("click", drop);
-  document.getElementById("btnDrop").addEventListener("click", hardDrop);
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "ArrowLeft") move(-1);
@@ -335,6 +371,7 @@
       e.preventDefault();
       hardDrop();
     } else if (e.key.toLowerCase() === "p") togglePause();
+    else if (e.key.toLowerCase() === "r") resetGame();
   });
 
   function update(time = 0) {
