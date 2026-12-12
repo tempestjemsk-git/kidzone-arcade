@@ -4,69 +4,48 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>KidZone Arcade</title>
-  <link rel="icon" type="image/svg+xml" href="assets/hero-arcade.svg" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" type="image/svg+xml" href="assets/icon-tetris.svg" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
-  <div class="page-shell">
-    <header class="site-header">
+  <div class="shell">
+    <header class="topbar">
       <a class="brand" href="index.html">
-        <span class="brand-mark" aria-hidden="true"></span>
-        <span class="brand-name">KidZone Arcade</span>
+        <span class="brand-badge" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="20" height="20" fill="none">
+            <rect x="2" y="2" width="10" height="10" rx="3" fill="#fff"/>
+            <rect x="16" y="2" width="10" height="10" rx="3" fill="#fde047"/>
+            <rect x="2" y="16" width="10" height="10" rx="3" fill="#7dd3fc"/>
+            <rect x="16" y="16" width="10" height="10" rx="3" fill="#fff"/>
+          </svg>
+        </span>
+        <span class="brand-title">KidZone</span>
       </a>
-      <span class="safety-pill">Kid-Safe &bull; Ad-Free</span>
+      <span class="safe-badge">Ad-Free</span>
     </header>
 
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <p class="eyebrow">Storybook Arcade</p>
-        <h1 id="hero-title">Playful games made for curious minds.</h1>
-        <p class="hero-sub">
-          Bright, gentle, and instant-play browser games—no ads, no timers, just pure fun on phones, tablets, and desktops.
-        </p>
-        <a class="hero-cta" href="#games">Explore Games</a>
-      </div>
-      <div class="hero-art">
-        <img src="assets/hero-arcade.svg" alt="Illustrated KidZone Arcade cabinet" width="480" height="340" />
-      </div>
-    </section>
-
-    <main id="games" class="catalog" aria-labelledby="catalog-title">
-      <div class="catalog-head">
-        <h2 id="catalog-title">Game Shelf</h2>
-        <span class="game-count">2 Games</span>
+    <main class="shelf" aria-labelledby="games-heading">
+      <div class="shelf-head">
+        <h1 id="games-heading">Games</h1>
+        <span class="count-pill">2</span>
       </div>
 
-      <div class="games-grid">
-        <a class="game-card" href="games/tetris/index.html">
-          <div class="card-media">
-            <img src="assets/card-tetris.svg" alt="Sunny Tetris colorful blocks" width="320" height="200" />
-          </div>
-          <div class="card-body">
-            <span class="card-tag tag-puzzle">Puzzle</span>
-            <h3>Sunny Tetris</h3>
-            <p>Stack bright blocks, clear lines, and chase your personal best.</p>
-            <span class="card-cta">Play Game</span>
-          </div>
+      <div class="game-grid">
+        <a class="game-tile" href="games/tetris/index.html">
+          <span class="tile-icon">
+            <img src="assets/icon-tetris.svg" alt="Sunny Tetris" width="160" height="160" />
+          </span>
+          <span class="tile-name">Sunny Tetris</span>
         </a>
 
-        <a class="game-card" href="games/pizza-maker/index.html">
-          <div class="card-media">
-            <img src="assets/card-pizza.svg" alt="Pizza Party illustrated pizza" width="320" height="200" />
-          </div>
-          <div class="card-body">
-            <span class="card-tag tag-creative">Creative</span>
-            <h3>Pizza Party</h3>
-            <p>Knead dough, spread sauce, sprinkle cheese, and bake your own pizza.</p>
-            <span class="card-cta">Play Game</span>
-          </div>
+        <a class="game-tile" href="games/pizza-maker/index.html">
+          <span class="tile-icon">
+            <img src="assets/icon-pizza.svg" alt="Pizza Party" width="160" height="160" />
+          </span>
+          <span class="tile-name">Pizza Party</span>
         </a>
       </div>
     </main>
-
-    <footer class="site-footer">
-      <p>KidZone Arcade &bull; Crafted for safe play</p>
-    </footer>
   </div>
 </body>
 </html>
