@@ -23,9 +23,9 @@ jobs:
         run: |
           tar -czf - docker-compose.yml nginx.conf site | \
             ssh -i ~/.ssh/deploy_key deploy@162.33.177.142 \
-            "rm -rf /opt/mygames/site && tar -xzf - -C /opt/mygames && cd /opt/mygames && docker compose up -d --remove-orphans && docker compose exec -T web nginx -s reload"
+            "mkdir -p /opt/mygames/site && rm -rf /opt/mygames/site/* && tar -xzf - -C /opt/mygames && cd /opt/mygames && docker compose up -d --force-recreate --remove-orphans"
 
       - name: Verify server health
         run: |
           ssh -i ~/.ssh/deploy_key deploy@162.33.177.142 \
-            "cd /opt/mygames && docker compose ps && curl -fsS http://127.0.0.1/health"
+            "cd /opt/mygames && docker compose ps && curl -fsS http://127.0.0.1/health && curl -fsSI http://127.0.0.1/ | head -n 1"
