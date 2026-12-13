@@ -181,6 +181,7 @@
   function rebuildTray() {
     tray.innerHTML = "";
     const st = state.stage;
+    tray.classList.toggle("ing-grid", st === STAGES.TOPPINGS);
 
     if (st === STAGES.DOUGH_MIX) {
       tray.appendChild(makeCue("🥣", "Mix!"));

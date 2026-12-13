@@ -1,8 +1,11 @@
-// Complete Tactile Cooking + Fire Control + Chopping + Bear Ambush State Machine
+// Complete Tactile Cooking + Slower Sauce/Cheese/Baking + 3D Slicing + 3-Wave Bear Battle State
 (function (root) {
   const WORLD_SIZE = 400;
   const CX = 200;
   const CY = 200;
+  // Angled side-view pizza plane center & vertical foreshortening
+  const PIZZA_CY = 248;
+  const PIZZA_TILT = 0.68;
 
   const STAGES = Object.freeze({
     DOUGH_MIX: "dough_mix",
@@ -21,12 +24,13 @@
     BEAR_REWARD: "bear_reward",
   });
 
+  // Finer sauce coverage grid for slower, more satisfying sauce spreading
   const SAUCE_CELLS = [];
-  for (let gx = -3; gx <= 3; gx++) {
-    for (let gy = -3; gy <= 3; gy++) {
-      const x = CX + gx * 34;
-      const y = CY + gy * 34;
-      if (Math.hypot(x - CX, y - CY) <= 108) {
+  for (let gx = -4; gx <= 4; gx++) {
+    for (let gy = -4; gy <= 4; gy++) {
+      const x = CX + gx * 25;
+      const y = CY + gy * 25;
+      if (Math.hypot(x - CX, y - CY) <= 106) {
         SAUCE_CELLS.push({ x, y });
       }
     }
@@ -42,57 +46,69 @@
       this.home = home;
       this.order = Array.isArray(home.order) ? home.order : ["pepperoni"];
 
-      // Stage 1: Mix, Knead, Roll (deliberately paced so every action feels meaningful)
       this.mixProgress = 0;
       this.mixAngle = 0;
       this.kneadProgress = 0;
       this.doughSquashX = 1;
       this.doughSquashY = 1;
       this.rollProgress = 0;
-      this.pinY = CY - 40;
+      this.pinY = CY - 30;
 
-      // Stage 2 & 4: Fire Control (green zone 28..78)
-      this.flameLevel = 42;
+      // Slower, rhythmic Fire-Control (green zone 28..78)
+      this.flameLevel = 46;
       this.prebakeProgress = 0;
       this.finalBakeProgress = 0;
       this.flameGreenMin = 28;
       this.flameGreenMax = 78;
 
-      // Stage 3: Sauce, Chopping & Chopped Toppings
+      // Slower Sauce
       this.sauceStrokes = [];
       this.sauceCovered = new Set();
       this.sauceProgress = 0;
 
+      // 3D Chopping with tumbling slices
       this.choppedSet = new Set();
       this.choppingId = null;
       this.chopCount = 0;
-      this.chopTarget = 5;
-      this.knifeSlash = 0; // animation timer
+      this.chopTarget = 6;
+      this.knifeSlash = 0;
+      this.chopSlices = []; // { x, y, vx, vy, rot, vrot, landY }
 
       this.selectedToppingId = null;
-      this.toppings = []; // { id, x, y, rot, scale }
+      this.toppings = [];
 
-      this.shaker = { x: CX + 88, y: CY - 88, grabbed: false, tilt: 0 };
+      // Slower Cheese grating/shaking
+      this.shaker = { x: CX + 82, y: PIZZA_CY - 82, grabbed: false, tilt: 0 };
       this.fallingCheese = [];
       this.settledCheese = [];
       this.cheeseProgress = 0;
 
-      // Rewards & sparkles
       this.puzzle = null;
       this.sparkles = [];
       this.hearts = [];
+      this.dinerHappy = 0; // pulse when player completes a stage
 
-      // Bear ambush state
-      this.bearTarget = 6;
+      // Longer, 3-Wave Challenging Bear Mini-Battle!
+      this.bearTarget = 12;
       this.bearCatches = 0;
+      this.bearWave = 1;
       this.catX = CX;
       this.catHop = 0;
       this.bearX = CX;
       this.bearDir = 1;
-      this.bearItems = []; // { kind: 'star' | 'acorn', x, y, vy }
-      this.bearSpawnTimer = 0.45;
+      this.bearItems = []; // { kind: 'star' | 'super' | 'acorn' | 'pinecone', x, y, vx, vy }
+      this.bearSpawnTimer = 0.4;
+      this.barrelWarning = null; // { x, timer }
 
       this.stage = triggerBearAmbush ? STAGES.BEAR_AMBUSH : STAGES.DOUGH_MIX;
+    }
+
+    // Convert screen world coordinates (x, y) into pizza-plane coordinates (centered at CX, CY)
+    toPizzaPlane(x, y) {
+      return {
+        x,
+        y: CY + (y - PIZZA_CY) / PIZZA_TILT,
+      };
     }
 
     getDoughRadius() {
@@ -126,11 +142,13 @@
 
     mixAt(x, y, impulse = 1) {
       if (this.stage !== STAGES.DOUGH_MIX) return false;
-      if (Math.hypot(x - CX, y - CY) > 135) return false;
+      const p = this.toPizzaPlane(x, y);
+      if (Math.hypot(p.x - CX, p.y - CY) > 150) return false;
       this.mixAngle += 0.35 * impulse;
       this.mixProgress = Math.min(100, this.mixProgress + 6.5 * impulse);
       if (this.mixProgress >= 100) {
         this.mixProgress = 100;
+        this.dinerHappy = 1;
         this.stage = STAGES.DOUGH_KNEAD;
         return "stage-complete";
       }
@@ -139,9 +157,10 @@
 
     kneadAt(x, y, impulse = 1) {
       if (this.stage !== STAGES.DOUGH_KNEAD) return false;
-      if (Math.hypot(x - CX, y - CY) > 125) return false;
+      const p = this.toPizzaPlane(x, y);
+      if (Math.hypot(p.x - CX, p.y - CY) > 140) return false;
       this.kneadProgress = Math.min(100, this.kneadProgress + 6.5 * impulse);
-      if (Math.abs(x - CX) > Math.abs(y - CY)) {
+      if (Math.abs(p.x - CX) > Math.abs(p.y - CY)) {
         this.doughSquashX = 1.15;
         this.doughSquashY = 0.87;
       } else {
@@ -150,6 +169,7 @@
       }
       if (this.kneadProgress >= 100) {
         this.kneadProgress = 100;
+        this.dinerHappy = 1;
         this.stage = STAGES.DOUGH_ROLL;
         return "stage-complete";
       }
@@ -158,15 +178,17 @@
 
     rollAt(x, y, impulse = 1) {
       if (this.stage !== STAGES.DOUGH_ROLL) return false;
-      if (Math.hypot(x - CX, y - CY) > 155) return false;
-      this.pinY = Math.max(CY - 95, Math.min(CY + 95, y));
+      const p = this.toPizzaPlane(x, y);
+      if (Math.hypot(p.x - CX, p.y - CY) > 165) return false;
+      this.pinY = Math.max(CY - 95, Math.min(CY + 95, p.y));
       this.rollProgress = Math.min(100, this.rollProgress + 6.5 * impulse);
       this.doughSquashY = 1.07;
       this.doughSquashX = 0.95;
       if (this.rollProgress >= 100) {
         this.rollProgress = 100;
-        this.flameLevel = 46;
+        this.flameLevel = 48;
         this.prebakeProgress = 0;
+        this.dinerHappy = 1;
         this.stage = STAGES.PREBAKE;
         return "stage-complete";
       }
@@ -175,7 +197,7 @@
 
     tapFire() {
       if (this.stage !== STAGES.PREBAKE && this.stage !== STAGES.FINAL_BAKE) return false;
-      this.flameLevel = Math.min(96, this.flameLevel + 18);
+      this.flameLevel = Math.min(96, this.flameLevel + 15);
       return true;
     }
 
@@ -185,48 +207,51 @@
 
     spreadSauceAt(x, y) {
       if (this.stage !== STAGES.SAUCE) return false;
+      const p = this.toPizzaPlane(x, y);
       const maxR = this.getSauceRadius();
-      const dist = Math.hypot(x - CX, y - CY);
-      if (dist > maxR + 18) return false;
+      const dist = Math.hypot(p.x - CX, p.y - CY);
+      if (dist > maxR + 22) return false;
 
-      let sx = x;
-      let sy = y;
+      let sx = p.x;
+      let sy = p.y;
       if (dist > maxR - 8) {
-        const a = Math.atan2(y - CY, x - CX);
+        const a = Math.atan2(p.y - CY, p.x - CX);
         sx = CX + Math.cos(a) * (maxR - 8);
         sy = CY + Math.sin(a) * (maxR - 8);
       }
 
       const last = this.sauceStrokes[this.sauceStrokes.length - 1];
-      if (!last || Math.hypot(sx - last.x, sy - last.y) >= 8) {
-        this.sauceStrokes.push({ x: sx, y: sy, r: 25 });
-        if (this.sauceStrokes.length > 260) this.sauceStrokes.shift();
+      if (!last || Math.hypot(sx - last.x, sy - last.y) >= 7) {
+        this.sauceStrokes.push({ x: sx, y: sy, r: 19 });
+        if (this.sauceStrokes.length > 320) this.sauceStrokes.shift();
       }
 
       for (let i = 0; i < SAUCE_CELLS.length; i++) {
         if (this.sauceCovered.has(i)) continue;
         const c = SAUCE_CELLS[i];
-        if (Math.hypot(sx - c.x, sy - c.y) <= 32) {
+        if (Math.hypot(sx - c.x, sy - c.y) <= 22) {
           this.sauceCovered.add(i);
         }
       }
 
-      const targetCount = Math.max(1, Math.floor(SAUCE_CELLS.length * 0.72));
+      // Slower, more thorough sauce coverage (~84% of finer grid)
+      const targetCount = Math.max(1, Math.floor(SAUCE_CELLS.length * 0.84));
       this.sauceProgress = Math.min(100, (this.sauceCovered.size / targetCount) * 100);
       if (this.sauceProgress >= 100) {
         this.sauceProgress = 100;
+        this.dinerHappy = 1;
         this.stage = STAGES.TOPPINGS;
         return "stage-complete";
       }
       return true;
     }
 
-    // Selecting a full-size ingredient enters CHOP if not yet chopped, else selects its chopped bowl
     chooseIngredient(id) {
       if (this.stage !== STAGES.TOPPINGS && this.stage !== STAGES.CHOP) return false;
       if (!this.choppedSet.has(id)) {
         this.choppingId = id;
         this.chopCount = 0;
+        this.chopSlices = [];
         this.stage = STAGES.CHOP;
         return "start-chop";
       }
@@ -238,7 +263,19 @@
     performChop() {
       if (this.stage !== STAGES.CHOP) return false;
       this.chopCount++;
-      this.knifeSlash = 0.18;
+      this.knifeSlash = 0.2;
+      // Spawn 2 tumbling 3D slices per chop
+      for (let k = 0; k < 2; k++) {
+        this.chopSlices.push({
+          x: CX - 8 + Math.random() * 14,
+          y: CY + 12,
+          vx: 55 + Math.random() * 55,
+          vy: -75 - Math.random() * 40,
+          rot: (Math.random() - 0.5) * 0.8,
+          vrot: (Math.random() - 0.5) * 8,
+          landY: CY + 22 + (this.chopSlices.length % 4) * 12,
+        });
+      }
       if (this.chopCount >= this.chopTarget) {
         this.choppedSet.add(this.choppingId);
         this.selectedToppingId = this.choppingId;
@@ -251,13 +288,14 @@
 
     placeToppingAt(x, y, id = this.selectedToppingId) {
       if (this.stage !== STAGES.TOPPINGS || !id || !this.choppedSet.has(id)) return false;
+      const p = this.toPizzaPlane(x, y);
       const maxR = this.getSauceRadius() - 8;
-      let tx = x;
-      let ty = y;
-      const dist = Math.hypot(x - CX, y - CY);
-      if (dist > maxR + 30) return false;
+      let tx = p.x;
+      let ty = p.y;
+      const dist = Math.hypot(p.x - CX, p.y - CY);
+      if (dist > maxR + 34) return false;
       if (dist > maxR) {
-        const a = Math.atan2(y - CY, x - CX);
+        const a = Math.atan2(p.y - CY, p.x - CX);
         tx = CX + Math.cos(a) * maxR;
         ty = CY + Math.sin(a) * maxR;
       }
@@ -275,40 +313,43 @@
     proceedToCheese() {
       if (this.stage !== STAGES.TOPPINGS || this.toppings.length === 0) return false;
       this.stage = STAGES.CHEESE;
-      this.shaker = { x: CX + 86, y: CY - 86, grabbed: false, tilt: 0 };
+      this.shaker = { x: CX + 82, y: PIZZA_CY - 82, grabbed: false, tilt: 0 };
       return true;
     }
 
     moveShaker(x, y, dx, dy) {
       if (this.stage !== STAGES.CHEESE) return false;
       this.shaker.x = Math.max(40, Math.min(WORLD_SIZE - 40, x));
-      this.shaker.y = Math.max(40, Math.min(WORLD_SIZE - 40, y));
+      this.shaker.y = Math.max(100, Math.min(WORLD_SIZE - 40, y));
       const speed = Math.hypot(dx, dy);
       this.shaker.tilt = Math.max(-0.55, Math.min(0.55, dx * 0.04));
 
-      if (Math.hypot(this.shaker.x - CX, this.shaker.y - CY) <= 140 && speed >= 3) {
-        const count = Math.min(4, Math.max(2, Math.floor(speed / 6)));
+      const p = this.toPizzaPlane(this.shaker.x, this.shaker.y + 30);
+      if (Math.hypot(p.x - CX, p.y - CY) <= 150 && speed >= 3) {
+        const count = Math.min(3, Math.max(1, Math.floor(speed / 7)));
         for (let i = 0; i < count; i++) {
-          const dropX = this.shaker.x + (Math.random() - 0.5) * 32;
-          const dropY = this.shaker.y + 18 + Math.random() * 10;
-          const landDist = Math.hypot(dropX - CX, (dropY + 26) - CY);
-          const clampedX = landDist > 106 ? CX + ((dropX - CX) / landDist) * 102 : dropX;
-          const targetY = Math.min(CY + 104, Math.max(CY - 104, dropY + 22 + Math.random() * 24));
+          const dropX = p.x + (Math.random() - 0.5) * 34;
+          const dropY = p.y + (Math.random() - 0.5) * 30;
+          const landDist = Math.hypot(dropX - CX, dropY - CY);
+          const lx = landDist > 106 ? CX + ((dropX - CX) / landDist) * 102 : dropX;
+          const ly = landDist > 106 ? CY + ((dropY - CY) / landDist) * 102 : dropY;
           this.fallingCheese.push({
-            x: clampedX,
-            y: dropY,
-            vx: (Math.random() - 0.5) * 24,
-            vy: 85 + Math.random() * 65,
+            x: lx,
+            y: ly - 55,
+            vx: (Math.random() - 0.5) * 18,
+            vy: 90 + Math.random() * 55,
             rot: Math.random() * Math.PI,
             len: 8 + Math.random() * 5,
-            targetY,
+            targetY: ly,
           });
         }
-        this.cheeseProgress = Math.min(100, this.cheeseProgress + 3.2);
+        // Slower, richer cheese grating progress (~70 shakes)
+        this.cheeseProgress = Math.min(100, this.cheeseProgress + 1.45);
         if (this.cheeseProgress >= 100) {
           this.cheeseProgress = 100;
-          this.flameLevel = 46;
+          this.flameLevel = 48;
           this.finalBakeProgress = 0;
+          this.dinerHappy = 1;
           this.stage = STAGES.FINAL_BAKE;
           return "stage-complete";
         }
@@ -320,11 +361,10 @@
     sprinkleTapAt(x, y) {
       if (this.stage !== STAGES.CHEESE) return false;
       this.shaker.x = Math.max(40, Math.min(WORLD_SIZE - 40, x));
-      this.shaker.y = Math.max(40, Math.min(WORLD_SIZE - 40, y - 24));
-      return this.moveShaker(this.shaker.x, this.shaker.y, 14, 6);
+      this.shaker.y = Math.max(100, Math.min(WORLD_SIZE - 40, y - 22));
+      return this.moveShaker(this.shaker.x, this.shaker.y, 12, 6);
     }
 
-    // Bear ambush controls
     setCatTargetX(x) {
       if (this.stage !== STAGES.BEAR_AMBUSH) return;
       this.catX = Math.max(52, Math.min(WORLD_SIZE - 52, x));
@@ -337,10 +377,12 @@
         const it = this.bearItems[i];
         if (Math.hypot(it.x - x, it.y - y) <= 44) {
           this.bearItems.splice(i, 1);
-          if (it.kind === "star") {
-            this.bearCatches++;
+          if (it.kind === "star" || it.kind === "super") {
+            this.bearCatches += it.kind === "super" ? 2 : 1;
             this._spawnBurst(it.x, it.y, "#facc15");
+            this.bearWave = this.bearCatches >= 8 ? 3 : this.bearCatches >= 4 ? 2 : 1;
             if (this.bearCatches >= this.bearTarget) {
+              this.bearCatches = this.bearTarget;
               this.stage = STAGES.BEAR_PUZZLE;
               return "bear-battle-won";
             }
@@ -367,10 +409,28 @@
       this.doughSquashY += (1 - this.doughSquashY) * Math.min(1, clampedDt * 12);
       this.shaker.tilt += (0 - this.shaker.tilt) * Math.min(1, clampedDt * 8);
       if (this.knifeSlash > 0) this.knifeSlash = Math.max(0, this.knifeSlash - clampedDt);
+      if (this.dinerHappy > 0) this.dinerHappy = Math.max(0, this.dinerHappy - clampedDt * 1.4);
 
       for (let i = 0; i < this.toppings.length; i++) {
         if (this.toppings[i].scale < 1) {
           this.toppings[i].scale = Math.min(1, this.toppings[i].scale + clampedDt * 7);
+        }
+      }
+
+      // 3D tumbling chop slices physics
+      for (let i = 0; i < this.chopSlices.length; i++) {
+        const s = this.chopSlices[i];
+        if (s.y < s.landY || s.vy < 0) {
+          s.x += s.vx * clampedDt;
+          s.y += s.vy * clampedDt;
+          s.vy += 320 * clampedDt;
+          s.rot += s.vrot * clampedDt;
+          if (s.y >= s.landY && s.vy > 0) {
+            s.y = s.landY;
+            s.vx = 0;
+            s.vy = 0;
+            s.vrot = 0;
+          }
         }
       }
 
@@ -382,27 +442,27 @@
         p.vy += 240 * clampedDt;
         p.rot += 4 * clampedDt;
         if (p.y >= p.targetY) {
-          if (Math.hypot(p.x - CX, p.y - CY) <= 112) {
-            if (this.settledCheese.length >= 220) this.settledCheese.shift();
-            this.settledCheese.push({ x: p.x, y: p.y, rot: p.rot, len: p.len });
-          }
+          if (this.settledCheese.length >= 260) this.settledCheese.shift();
+          this.settledCheese.push({ x: p.x, y: p.targetY, rot: p.rot, len: p.len });
           this.fallingCheese.splice(i, 1);
         }
       }
 
-      // Fire-control baking stages (PREBAKE & FINAL_BAKE)
+      // Slower, rhythmic Fire-Control baking (~8.5s in green zone!)
       if (this.stage === STAGES.PREBAKE || this.stage === STAGES.FINAL_BAKE) {
-        this.flameLevel = Math.max(6, this.flameLevel - 16 * clampedDt);
+        this.flameLevel = Math.max(6, this.flameLevel - 14 * clampedDt);
         if (this.isFlameInGreenZone()) {
           if (this.stage === STAGES.PREBAKE) {
-            this.prebakeProgress = Math.min(100, this.prebakeProgress + 24 * clampedDt);
+            this.prebakeProgress = Math.min(100, this.prebakeProgress + 11.5 * clampedDt);
             if (this.prebakeProgress >= 100) {
+              this.dinerHappy = 1;
               this.stage = STAGES.SAUCE;
               return "stage-complete";
             }
           } else {
-            this.finalBakeProgress = Math.min(100, this.finalBakeProgress + 24 * clampedDt);
+            this.finalBakeProgress = Math.min(100, this.finalBakeProgress + 11.5 * clampedDt);
             if (this.finalBakeProgress >= 100) {
+              this.dinerHappy = 1;
               this.stage = STAGES.PUZZLE;
               return "ready-puzzle";
             }
@@ -410,40 +470,71 @@
         }
       }
 
-      // Playful Bear Ambush update
+      // Longer, 3-Wave Challenging Bear Mini-Battle
       if (this.stage === STAGES.BEAR_AMBUSH) {
         if (this.catHop > 0) this.catHop = Math.max(0, this.catHop - clampedDt);
-        this.bearX += this.bearDir * 86 * clampedDt;
-        if (this.bearX > WORLD_SIZE - 64) { this.bearX = WORLD_SIZE - 64; this.bearDir = -1; }
-        if (this.bearX < 64) { this.bearX = 64; this.bearDir = 1; }
+        const bearSpeed = 82 + this.bearWave * 28;
+        this.bearX += this.bearDir * bearSpeed * clampedDt;
+        if (this.bearX > WORLD_SIZE - 60) { this.bearX = WORLD_SIZE - 60; this.bearDir = -1; }
+        if (this.bearX < 60) { this.bearX = 60; this.bearDir = 1; }
+
+        if (this.barrelWarning) {
+          this.barrelWarning.timer -= clampedDt;
+          if (this.barrelWarning.timer <= 0) {
+            this.bearItems.push({ kind: "acorn", x: this.barrelWarning.x, y: 80, vx: 0, vy: 210 });
+            this.barrelWarning = null;
+          }
+        }
 
         this.bearSpawnTimer -= clampedDt;
         if (this.bearSpawnTimer <= 0) {
-          this.bearSpawnTimer = 0.85;
-          const isAcorn = Math.random() < 0.3;
-          this.bearItems.push({
-            kind: isAcorn ? "acorn" : "star",
-            x: this.bearX,
-            y: 96,
-            vy: isAcorn ? 105 : 118,
-          });
+          this.bearSpawnTimer = Math.max(0.55, 0.92 - this.bearWave * 0.12);
+          const roll = Math.random();
+          if (this.bearWave === 3 && roll < 0.2 && !this.barrelWarning) {
+            this.barrelWarning = { x: this.catX, timer: 0.75 };
+          } else if (this.bearWave >= 2 && roll < 0.42) {
+            // Bouncing diagonal pinecone!
+            this.bearItems.push({
+              kind: "pinecone",
+              x: this.bearX,
+              y: 94,
+              vx: (Math.random() < 0.5 ? -1 : 1) * 75,
+              vy: 120 + this.bearWave * 10,
+            });
+          } else if (roll < 0.58) {
+            this.bearItems.push({ kind: "acorn", x: this.bearX, y: 94, vx: 0, vy: 115 + this.bearWave * 12 });
+          } else {
+            const isSuper = this.bearWave === 3 && Math.random() < 0.35;
+            this.bearItems.push({
+              kind: isSuper ? "super" : "star",
+              x: this.bearX,
+              y: 94,
+              vx: 0,
+              vy: 115 + this.bearWave * 10,
+            });
+          }
         }
 
         for (let i = this.bearItems.length - 1; i >= 0; i--) {
           const it = this.bearItems[i];
+          it.x += (it.vx || 0) * clampedDt;
           it.y += it.vy * clampedDt;
-          if (it.y >= 295 && it.y <= 350 && Math.abs(it.x - this.catX) <= 52) {
+          if (it.x < 42 || it.x > WORLD_SIZE - 42) it.vx = -(it.vx || 0);
+
+          if (it.y >= 295 && it.y <= 352 && Math.abs(it.x - this.catX) <= 50) {
             this.bearItems.splice(i, 1);
-            if (it.kind === "star") {
-              this.bearCatches++;
+            if (it.kind === "star" || it.kind === "super") {
+              this.bearCatches += it.kind === "super" ? 2 : 1;
               this._spawnBurst(it.x, 312, "#facc15");
+              this.bearWave = this.bearCatches >= 8 ? 3 : this.bearCatches >= 4 ? 2 : 1;
               if (this.bearCatches >= this.bearTarget) {
+                this.bearCatches = this.bearTarget;
                 this.stage = STAGES.BEAR_PUZZLE;
                 return "bear-battle-won";
               }
               return "bear-catch";
             } else {
-              this.catHop = 0.4;
+              this.catHop = 0.45;
               this._spawnBurst(it.x, 312, "#d97706");
               return "bear-hop";
             }
@@ -504,6 +595,8 @@
     WORLD_SIZE,
     CX,
     CY,
+    PIZZA_CY,
+    PIZZA_TILT,
     STAGES,
     ForestPizzaState,
   };
