@@ -1,7 +1,7 @@
 // Forest Cat Pizza Adventure Controller: 30 Homes, Tactile Cooking, Fire Control, Chopping, Puzzles, Bear Ambush
 (function (root) {
   const { INGREDIENTS, HOMES, COSTUMES, loadSave, writeSave, isHomeUnlocked, generateAdditionPuzzle } = root.ForestCampaign;
-  const { STAGES, ForestPizzaState } = root.ForestPizzaCore;
+  const { STAGES, DOUGH_ITEMS, ForestPizzaState } = root.ForestPizzaCore;
   const PizzaAudio = root.PizzaAudio;
   const PizzaRenderer = root.PizzaRenderer;
 
@@ -150,7 +150,8 @@
 
   function updateProgressBar() {
     let pct = 0;
-    if (state.stage === STAGES.DOUGH_MIX) pct = state.mixProgress;
+    if (state.stage === STAGES.DOUGH_INGREDIENTS) pct = (state.addedDoughItems.size / DOUGH_ITEMS.length) * 100;
+    else if (state.stage === STAGES.DOUGH_MIX) pct = state.mixProgress;
     else if (state.stage === STAGES.DOUGH_KNEAD) pct = state.kneadProgress;
     else if (state.stage === STAGES.DOUGH_ROLL) pct = state.rollProgress;
     else if (state.stage === STAGES.PREBAKE) pct = state.prebakeProgress;
@@ -181,9 +182,34 @@
   function rebuildTray() {
     tray.innerHTML = "";
     const st = state.stage;
-    tray.classList.toggle("ing-grid", st === STAGES.TOPPINGS);
+    tray.classList.toggle("ing-grid", st === STAGES.TOPPINGS || st === STAGES.DOUGH_INGREDIENTS);
 
-    if (st === STAGES.DOUGH_MIX) {
+    if (st === STAGES.DOUGH_INGREDIENTS) {
+      DOUGH_ITEMS.forEach((item) => {
+        const added = state.addedDoughItems.has(item.id);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.dataset.doughItem = item.id;
+        btn.className = `ing-btn${added ? " selected" : " ordered"}`;
+        btn.disabled = added;
+        btn.innerHTML = `<span style="font-size:1.35rem">${item.icon}</span><span>${added ? "✅" : "+"} ${item.label}</span>`;
+        btn.addEventListener("click", () => {
+          audio.unlock();
+          const res = state.addDoughIngredient(item.id);
+          if (res) {
+            audio.playPop();
+            updateProgressBar();
+            if (res === "stage-complete") {
+              audio.playStageChime();
+              syncPlayUI(true);
+            } else {
+              rebuildTray();
+            }
+          }
+        });
+        tray.appendChild(btn);
+      });
+    } else if (st === STAGES.DOUGH_MIX) {
       tray.appendChild(makeCue("🥣", "Mix!"));
     } else if (st === STAGES.DOUGH_KNEAD) {
       tray.appendChild(makeCue("🫓", "Knead!"));
@@ -409,7 +435,7 @@
         if (res === "stage-complete") { audio.playStageChime(); syncPlayUI(true); }
       }
     } else if (st === STAGES.DOUGH_ROLL) {
-      const res = state.rollAt(pos.x, pos.y, isTap ? 1.2 : 0.65);
+      const res = state.rollAt(pos.x, pos.y, isTap);
       if (res) {
         audio.playRoll(state.rollProgress);
         updateProgressBar();
@@ -478,6 +504,7 @@
     if (e.pointerId !== activePointerId) return;
     activePointerId = null;
     lastWorldPos = null;
+    state.lastRollY = null;
     state.shaker.grabbed = false;
   };
   canvas.addEventListener("pointerup", endPointer);

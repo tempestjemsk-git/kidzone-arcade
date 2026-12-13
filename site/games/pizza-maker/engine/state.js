@@ -8,6 +8,7 @@
   const PIZZA_TILT = 0.68;
 
   const STAGES = Object.freeze({
+    DOUGH_INGREDIENTS: "dough_ingredients",
     DOUGH_MIX: "dough_mix",
     DOUGH_KNEAD: "dough_knead",
     DOUGH_ROLL: "dough_roll",
@@ -23,6 +24,14 @@
     BEAR_PUZZLE: "bear_puzzle",
     BEAR_REWARD: "bear_reward",
   });
+
+  const DOUGH_ITEMS = [
+    { id: "flour", icon: "🌾", label: "Flour" },
+    { id: "milk", icon: "🥛", label: "Milk" },
+    { id: "egg", icon: "🥚", label: "Egg" },
+    { id: "oil", icon: "🫒", label: "Oil" },
+    { id: "salt", icon: "🧂", label: "Salt" },
+  ];
 
   // Finer sauce coverage grid for slower, more satisfying sauce spreading
   const SAUCE_CELLS = [];
@@ -46,6 +55,7 @@
       this.home = home;
       this.order = Array.isArray(home.order) ? home.order : ["pepperoni"];
 
+      this.addedDoughItems = new Set();
       this.mixProgress = 0;
       this.mixAngle = 0;
       this.kneadProgress = 0;
@@ -53,6 +63,8 @@
       this.doughSquashY = 1;
       this.rollProgress = 0;
       this.pinY = CY - 30;
+      this.targetPinY = CY - 30;
+      this.lastRollY = null;
 
       // Slower, rhythmic Fire-Control (green zone 28..78)
       this.flameLevel = 46;
@@ -100,7 +112,19 @@
       this.bearSpawnTimer = 0.4;
       this.barrelWarning = null; // { x, timer }
 
-      this.stage = triggerBearAmbush ? STAGES.BEAR_AMBUSH : STAGES.DOUGH_MIX;
+      this.stage = triggerBearAmbush ? STAGES.BEAR_AMBUSH : STAGES.DOUGH_INGREDIENTS;
+    }
+
+    addDoughIngredient(id) {
+      if (this.stage !== STAGES.DOUGH_INGREDIENTS) return false;
+      if (this.addedDoughItems.has(id)) return false;
+      this.addedDoughItems.add(id);
+      if (this.addedDoughItems.size >= DOUGH_ITEMS.length) {
+        this.dinerHappy = 1;
+        this.stage = STAGES.DOUGH_MIX;
+        return "stage-complete";
+      }
+      return true;
     }
 
     // Convert screen world coordinates (x, y) into pizza-plane coordinates (centered at CX, CY)
@@ -176,14 +200,27 @@
       return true;
     }
 
-    rollAt(x, y, impulse = 1) {
+    rollAt(x, y, isTap = false) {
       if (this.stage !== STAGES.DOUGH_ROLL) return false;
       const p = this.toPizzaPlane(x, y);
-      if (Math.hypot(p.x - CX, p.y - CY) > 165) return false;
-      this.pinY = Math.max(CY - 95, Math.min(CY + 95, p.y));
-      this.rollProgress = Math.min(100, this.rollProgress + 6.5 * impulse);
-      this.doughSquashY = 1.07;
-      this.doughSquashX = 0.95;
+      if (Math.hypot(p.x - CX, p.y - CY) > 168) return false;
+      const clampedY = Math.max(CY - 92, Math.min(CY + 92, p.y));
+      this.targetPinY = clampedY;
+
+      let deltaProgress = 0;
+      if (isTap) {
+        this.lastRollY = clampedY;
+        deltaProgress = 2.6;
+      } else {
+        const travel = this.lastRollY === null ? 0 : Math.abs(clampedY - this.lastRollY);
+        this.lastRollY = clampedY;
+        deltaProgress = Math.min(2.8, travel * 0.085);
+      }
+      if (deltaProgress <= 0.1) return false;
+
+      this.rollProgress = Math.min(100, this.rollProgress + deltaProgress);
+      this.doughSquashY = 1.05;
+      this.doughSquashX = 0.97;
       if (this.rollProgress >= 100) {
         this.rollProgress = 100;
         this.flameLevel = 48;
@@ -221,21 +258,21 @@
       }
 
       const last = this.sauceStrokes[this.sauceStrokes.length - 1];
-      if (!last || Math.hypot(sx - last.x, sy - last.y) >= 7) {
-        this.sauceStrokes.push({ x: sx, y: sy, r: 19 });
-        if (this.sauceStrokes.length > 320) this.sauceStrokes.shift();
+      if (!last || Math.hypot(sx - last.x, sy - last.y) >= 6) {
+        this.sauceStrokes.push({ x: sx, y: sy, r: 20 });
+        if (this.sauceStrokes.length > 380) this.sauceStrokes.shift();
       }
 
       for (let i = 0; i < SAUCE_CELLS.length; i++) {
         if (this.sauceCovered.has(i)) continue;
         const c = SAUCE_CELLS[i];
-        if (Math.hypot(sx - c.x, sy - c.y) <= 22) {
+        if (Math.hypot(sx - c.x, sy - c.y) <= 19) {
           this.sauceCovered.add(i);
         }
       }
 
-      // Slower, more thorough sauce coverage (~84% of finer grid)
-      const targetCount = Math.max(1, Math.floor(SAUCE_CELLS.length * 0.84));
+      // Require thorough ~96% full-pizza coverage so the player covers the whole pizza!
+      const targetCount = Math.max(1, Math.floor(SAUCE_CELLS.length * 0.96));
       this.sauceProgress = Math.min(100, (this.sauceCovered.size / targetCount) * 100);
       if (this.sauceProgress >= 100) {
         this.sauceProgress = 100;
@@ -244,6 +281,14 @@
         return "stage-complete";
       }
       return true;
+    }
+
+    getUncoveredSauceHint() {
+      if (this.sauceProgress < 75) return null;
+      for (let i = 0; i < SAUCE_CELLS.length; i++) {
+        if (!this.sauceCovered.has(i)) return SAUCE_CELLS[i];
+      }
+      return null;
     }
 
     chooseIngredient(id) {
@@ -407,6 +452,7 @@
 
       this.doughSquashX += (1 - this.doughSquashX) * Math.min(1, clampedDt * 12);
       this.doughSquashY += (1 - this.doughSquashY) * Math.min(1, clampedDt * 12);
+      this.pinY += (this.targetPinY - this.pinY) * Math.min(1, clampedDt * 14);
       this.shaker.tilt += (0 - this.shaker.tilt) * Math.min(1, clampedDt * 8);
       if (this.knifeSlash > 0) this.knifeSlash = Math.max(0, this.knifeSlash - clampedDt);
       if (this.dinerHappy > 0) this.dinerHappy = Math.max(0, this.dinerHappy - clampedDt * 1.4);
@@ -598,6 +644,7 @@
     PIZZA_CY,
     PIZZA_TILT,
     STAGES,
+    DOUGH_ITEMS,
     ForestPizzaState,
   };
 }(typeof self !== "undefined" ? self : this));

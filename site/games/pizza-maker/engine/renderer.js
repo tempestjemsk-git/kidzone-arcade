@@ -67,11 +67,11 @@
         this._drawBrickOven3D(ctx, state, timeSec, pats);
       } else if (st === STAGES.CHOP) {
         this._drawDiningRoomAndAnimal(ctx, state, timeSec);
-        this._drawTablePerspective(ctx, pats);
+        this._drawTablePerspective(ctx, pats, state);
         this._drawChopBoard3D(ctx, state, pats);
-      } else if (st === STAGES.DOUGH_MIX) {
+      } else if (st === STAGES.DOUGH_INGREDIENTS || st === STAGES.DOUGH_MIX) {
         this._drawDiningRoomAndAnimal(ctx, state, timeSec);
-        this._drawTablePerspective(ctx, pats);
+        this._drawTablePerspective(ctx, pats, state);
         this._drawMixBowl3D(ctx, state, pats);
       } else if (
         st === STAGES.DOUGH_KNEAD ||
@@ -82,7 +82,7 @@
         st === STAGES.PUZZLE
       ) {
         this._drawDiningRoomAndAnimal(ctx, state, timeSec);
-        this._drawTablePerspective(ctx, pats);
+        this._drawTablePerspective(ctx, pats, state);
         this._drawAngledPizzaScene(ctx, state, timeSec, pointerPos, pats);
       } else if (st === STAGES.REWARD) {
         this._drawKissAndMedalScene(ctx, state, timeSec, save);
@@ -124,7 +124,7 @@
       ctx.roundRect(CX - 46, 56, 92, 78, [12, 12, 0, 0]);
       ctx.fill();
 
-      // Realistic shaded animal sitting across the table
+      // Species-accurate animal portrait sitting across the table!
       const animal = state.home?.animal || { emoji: "🐰", name: "Bunny", roof: "#d97706" };
       const breathe = Math.sin(timeSec * 2.6) * 2 + (state.dinerHappy > 0 ? Math.sin(timeSec * 18) * 5 : 0);
       const blink = Math.sin(timeSec * 0.9) > 0.97;
@@ -132,87 +132,251 @@
       ctx.save();
       ctx.translate(CX, 98 - breathe);
 
-      // Shoulders / cozy sweater
+      // Cozy sweater / shoulders
       const shirt = ctx.createLinearGradient(-46, 12, 46, 48);
       shirt.addColorStop(0, animal.roof || "#e85d44");
-      shirt.addColorStop(1, "#7c2d12");
+      shirt.addColorStop(1, "#451a03");
       ctx.fillStyle = shirt;
       ctx.beginPath();
       ctx.ellipse(0, 34, 46, 26, 0, Math.PI, 0);
       ctx.fill();
 
-      // Warm fur-shaded head
-      const furGrad = ctx.createRadialGradient(-10, -14, 6, 0, -4, 36);
-      furGrad.addColorStop(0, "#f5e1c8");
-      furGrad.addColorStop(0.6, "#c89d74");
-      furGrad.addColorStop(1, "#8d5e3c");
+      this._drawSpeciesPortrait(ctx, animal.name, blink);
+      ctx.restore();
+    }
 
-      // Ears
-      ctx.fillStyle = "#a6754e";
+    _getSpeciesPalette(name) {
+      const n = (name || "Bunny").toLowerCase();
+      if (n.includes("bunny")) return { fur: "#f8fafc", dark: "#cbd5e1", snout: "#ffffff", paw: "#f1f5f9", type: "bunny" };
+      if (n.includes("fox")) return { fur: "#ea580c", dark: "#9a3412", snout: "#fff7ed", paw: "#ea580c", type: "fox" };
+      if (n.includes("owl")) return { fur: "#92400e", dark: "#451a03", snout: "#fef3c7", paw: "#d97706", type: "owl" };
+      if (n.includes("deer")) return { fur: "#b45309", dark: "#78350f", snout: "#fef3c7", paw: "#92400e", type: "deer" };
+      if (n.includes("frog")) return { fur: "#22c55e", dark: "#15803d", snout: "#bbf7d0", paw: "#22c55e", type: "frog" };
+      if (n.includes("panda")) return { fur: "#ffffff", dark: "#1e293b", snout: "#ffffff", paw: "#1e293b", type: "panda" };
+      if (n.includes("piggy")) return { fur: "#f9a8d4", dark: "#db2777", snout: "#fbcfe8", paw: "#f472b6", type: "pig" };
+      if (n.includes("raccoon") || n.includes("badger")) return { fur: "#94a3b8", dark: "#334155", snout: "#f1f5f9", paw: "#475569", type: "raccoon" };
+      if (n.includes("duck") || n.includes("chick")) return { fur: "#facc15", dark: "#ca8a04", snout: "#f97316", paw: "#f97316", type: "bird" };
+      if (n.includes("swan")) return { fur: "#ffffff", dark: "#cbd5e1", snout: "#f97316", paw: "#f97316", type: "bird" };
+      if (n.includes("robin")) return { fur: "#dc2626", dark: "#7f1d1d", snout: "#f59e0b", paw: "#d97706", type: "bird" };
+      if (n.includes("koala")) return { fur: "#9ca3af", dark: "#4b5563", snout: "#e5e7eb", paw: "#6b7280", type: "koala" };
+      if (n.includes("snow bear")) return { fur: "#f8fafc", dark: "#cbd5e1", snout: "#ffffff", paw: "#e2e8f0", type: "bear" };
+      if (n.includes("hedgehog")) return { fur: "#a8a29e", dark: "#57534e", snout: "#fde68a", paw: "#78716c", type: "hedgehog" };
+      if (n.includes("turtle")) return { fur: "#16a34a", dark: "#14532d", snout: "#86efac", paw: "#15803d", type: "turtle" };
+      if (n.includes("bee")) return { fur: "#facc15", dark: "#1e293b", snout: "#fef08a", paw: "#1e293b", type: "bug" };
+      if (n.includes("ladybug")) return { fur: "#ef4444", dark: "#1e293b", snout: "#fecaca", paw: "#1e293b", type: "bug" };
+      if (n.includes("butterfly")) return { fur: "#c084fc", dark: "#7e22ce", snout: "#f3e8ff", paw: "#9333ea", type: "bug" };
+      if (n.includes("puppy")) return { fur: "#d97706", dark: "#92400e", snout: "#fef3c7", paw: "#b45309", type: "dog" };
+      if (n.includes("kitten")) return { fur: "#fb923c", dark: "#c2410c", snout: "#ffedd5", paw: "#f97316", type: "cat" };
+      if (n.includes("lamb")) return { fur: "#f8fafc", dark: "#94a3b8", snout: "#fde68a", paw: "#64748b", type: "sheep" };
+      if (n.includes("goat") || n.includes("pony")) return { fur: "#a8a29e", dark: "#57534e", snout: "#f5f5f4", paw: "#78350f", type: "deer" };
+      if (n.includes("mouse")) return { fur: "#cbd5e1", dark: "#64748b", snout: "#f8fafc", paw: "#94a3b8", type: "mouse" };
+      return { fur: "#b45309", dark: "#78350f", snout: "#fef3c7", paw: "#92400e", type: "bear" };
+    }
+
+    _drawSpeciesPortrait(ctx, name, blink) {
+      const sp = this._getSpeciesPalette(name);
+
+      // 1. Species-specific Ears / Antlers / Wings / Quills behind head
+      if (sp.type === "bunny") {
+        ctx.fillStyle = sp.fur;
+        ctx.strokeStyle = sp.dark;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(-15, -44, 9, 26, -0.15, 0, Math.PI * 2);
+        ctx.ellipse(15, -44, 9, 26, 0.15, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#f9a8d4";
+        ctx.beginPath();
+        ctx.ellipse(-15, -43, 4.5, 18, -0.15, 0, Math.PI * 2);
+        ctx.ellipse(15, -43, 4.5, 18, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (sp.type === "fox" || sp.type === "cat") {
+        ctx.fillStyle = sp.fur;
+        ctx.beginPath();
+        ctx.moveTo(-28, -14); ctx.lineTo(-22, -44); ctx.lineTo(-4, -24); ctx.closePath();
+        ctx.moveTo(28, -14); ctx.lineTo(22, -44); ctx.lineTo(4, -24); ctx.closePath();
+        ctx.fill();
+        if (sp.type === "fox") {
+          ctx.fillStyle = "#1e293b";
+          ctx.beginPath();
+          ctx.moveTo(-25, -32); ctx.lineTo(-22, -44); ctx.lineTo(-14, -34); ctx.closePath();
+          ctx.moveTo(25, -32); ctx.lineTo(22, -44); ctx.lineTo(14, -34); ctx.closePath();
+          ctx.fill();
+        }
+      } else if (sp.type === "deer") {
+        // Branching antlers!
+        ctx.strokeStyle = "#5c3317";
+        ctx.lineWidth = 4;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-14, -28); ctx.lineTo(-24, -54); ctx.moveTo(-19, -42); ctx.lineTo(-30, -44);
+        ctx.moveTo(14, -28); ctx.lineTo(24, -54); ctx.moveTo(19, -42); ctx.lineTo(30, -44);
+        ctx.stroke();
+        ctx.fillStyle = sp.fur;
+        ctx.beginPath();
+        ctx.ellipse(-28, -22, 11, 6, -0.4, 0, Math.PI * 2);
+        ctx.ellipse(28, -22, 11, 6, 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (sp.type === "hedgehog") {
+        ctx.fillStyle = "#57534e";
+        for (let a = -2.4; a <= -0.7; a += 0.34) {
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * 24, -6 + Math.sin(a) * 24);
+          ctx.lineTo(Math.cos(a) * 44, -6 + Math.sin(a) * 44);
+          ctx.lineTo(Math.cos(a + 0.25) * 24, -6 + Math.sin(a + 0.25) * 24);
+          ctx.fill();
+        }
+      } else if (sp.type === "koala" || sp.type === "mouse") {
+        ctx.fillStyle = sp.fur;
+        ctx.beginPath();
+        ctx.arc(-28, -20, 16, 0, Math.PI * 2);
+        ctx.arc(28, -20, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = sp.type === "mouse" ? "#f9a8d4" : "#f8fafc";
+        ctx.beginPath();
+        ctx.arc(-28, -20, 9, 0, Math.PI * 2);
+        ctx.arc(28, -20, 9, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (sp.type === "dog") {
+        ctx.fillStyle = sp.dark;
+        ctx.beginPath();
+        ctx.ellipse(-30, -2, 11, 22, 0.2, 0, Math.PI * 2);
+        ctx.ellipse(30, -2, 11, 22, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (sp.type === "bug") {
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-10, -28); ctx.quadraticCurveTo(-18, -46, -24, -44);
+        ctx.moveTo(10, -28); ctx.quadraticCurveTo(18, -46, 24, -44);
+        ctx.stroke();
+        ctx.fillStyle = sp.fur;
+        ctx.beginPath();
+        ctx.arc(-24, -44, 4, 0, Math.PI * 2);
+        ctx.arc(24, -44, 4, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (sp.type === "panda" || sp.type === "bear" || sp.type === "raccoon" || sp.type === "pig") {
+        ctx.fillStyle = sp.type === "panda" ? "#1e293b" : sp.dark;
+        ctx.beginPath();
+        ctx.arc(-23, -28, 12, 0, Math.PI * 2);
+        ctx.arc(23, -28, 12, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 2. Main Head
+      const headGrad = ctx.createRadialGradient(-8, -14, 5, 0, -4, 35);
+      headGrad.addColorStop(0, sp.fur);
+      headGrad.addColorStop(1, sp.dark);
+      ctx.fillStyle = headGrad;
       ctx.beginPath();
-      ctx.ellipse(-22, -32, 9, 18, -0.25, 0, Math.PI * 2);
-      ctx.ellipse(22, -32, 9, 18, 0.25, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#f9a8d4";
-      ctx.beginPath();
-      ctx.ellipse(-22, -31, 4.5, 11, -0.25, 0, Math.PI * 2);
-      ctx.ellipse(22, -31, 4.5, 11, 0.25, 0, Math.PI * 2);
+      ctx.ellipse(0, -6, sp.type === "frog" ? 36 : 32, 27, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Head sphere
-      ctx.fillStyle = furGrad;
-      ctx.beginPath();
-      ctx.ellipse(0, -6, 33, 29, 0, 0, Math.PI * 2);
-      ctx.fill();
+      // 3. Species-specific Facial Markings
+      if (sp.type === "panda") {
+        ctx.fillStyle = "#1e293b";
+        ctx.beginPath();
+        ctx.ellipse(-13, -8, 9, 11, -0.25, 0, Math.PI * 2);
+        ctx.ellipse(13, -8, 9, 11, 0.25, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (sp.type === "raccoon") {
+        ctx.fillStyle = "#1e293b";
+        ctx.beginPath();
+        ctx.roundRect(-26, -15, 52, 14, 7);
+        ctx.fill();
+      } else if (sp.type === "fox") {
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.ellipse(-16, 4, 15, 11, -0.2, 0, Math.PI * 2);
+        ctx.ellipse(16, 4, 15, 11, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (sp.type === "frog") {
+        ctx.fillStyle = sp.fur;
+        ctx.beginPath();
+        ctx.arc(-18, -28, 12, 0, Math.PI * 2);
+        ctx.arc(18, -28, 12, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (sp.type === "owl") {
+        ctx.fillStyle = "#fef3c7";
+        ctx.beginPath();
+        ctx.arc(-13, -8, 13, 0, Math.PI * 2);
+        ctx.arc(13, -8, 13, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
-      // Soft snout
-      ctx.fillStyle = "#fdf3e7";
-      ctx.beginPath();
-      ctx.ellipse(0, 5, 16, 11, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Expressive eyes with catchlight
+      // 4. Eyes (with natural blink & catchlight)
+      const eyeY = sp.type === "frog" ? -28 : -9;
+      const eyeX = sp.type === "frog" ? 18 : 13;
       if (blink) {
         ctx.strokeStyle = "#1e293b";
         ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.moveTo(-16, -9); ctx.lineTo(-8, -9);
-        ctx.moveTo(8, -9); ctx.lineTo(16, -9);
+        ctx.moveTo(-eyeX - 4, eyeY); ctx.lineTo(-eyeX + 4, eyeY);
+        ctx.moveTo(eyeX - 4, eyeY); ctx.lineTo(eyeX + 4, eyeY);
         ctx.stroke();
       } else {
-        ctx.fillStyle = "#1e293b";
+        if (sp.type === "frog" || sp.type === "owl") {
+          ctx.fillStyle = sp.type === "owl" ? "#facc15" : "#ffffff";
+          ctx.beginPath();
+          ctx.arc(-eyeX, eyeY, 8, 0, Math.PI * 2);
+          ctx.arc(eyeX, eyeY, 8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = "#0f172a";
         ctx.beginPath();
-        ctx.arc(-12, -9, 4.2, 0, Math.PI * 2);
-        ctx.arc(12, -9, 4.2, 0, Math.PI * 2);
+        ctx.arc(-eyeX, eyeY, 4.2, 0, Math.PI * 2);
+        ctx.arc(eyeX, eyeY, 4.2, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = "#ffffff";
         ctx.beginPath();
-        ctx.arc(-13.5, -10.5, 1.5, 0, Math.PI * 2);
-        ctx.arc(10.5, -10.5, 1.5, 0, Math.PI * 2);
+        ctx.arc(-eyeX - 1.5, eyeY - 1.5, 1.5, 0, Math.PI * 2);
+        ctx.arc(eyeX - 1.5, eyeY - 1.5, 1.5, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Nose & warm smile
-      ctx.fillStyle = "#431407";
-      ctx.beginPath();
-      ctx.ellipse(0, 1, 5, 3.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "#431407";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 6, 6, 0.15, Math.PI - 0.15);
-      ctx.stroke();
-
-      // Cute resident badge next to window so each of the 30 animals is unmistakably identified
-      ctx.font = "22px system-ui";
-      ctx.textAlign = "center";
-      ctx.fillText(animal.emoji, 58, -14);
-
-      ctx.restore();
+      // 5. Snout / Beak / Smile
+      if (sp.type === "bird" || sp.type === "owl") {
+        ctx.fillStyle = "#f97316";
+        ctx.beginPath();
+        ctx.moveTo(-9, -1); ctx.lineTo(9, -1); ctx.lineTo(0, 11); ctx.closePath();
+        ctx.fill();
+      } else if (sp.type === "pig") {
+        ctx.fillStyle = "#fbcfe8";
+        ctx.strokeStyle = "#ec4899";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(0, 3, 13, 9, 0, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#be185d";
+        ctx.beginPath();
+        ctx.arc(-4.5, 3, 2.3, 0, Math.PI * 2);
+        ctx.arc(4.5, 3, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (sp.type === "frog") {
+        ctx.strokeStyle = "#14532d";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, -2, 16, 0.2, Math.PI - 0.2);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = sp.snout;
+        ctx.beginPath();
+        ctx.ellipse(0, 5, 14, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = sp.type === "bunny" ? "#f472b6" : "#1e293b";
+        ctx.beginPath();
+        ctx.ellipse(0, 1, sp.type === "koala" ? 7 : 4.8, sp.type === "koala" ? 9 : 3.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 6, 5.5, 0.15, Math.PI - 0.15);
+        ctx.stroke();
+      }
     }
 
     // Angled 3D wooden dining table in perspective
-    _drawTablePerspective(ctx, pats) {
+    _drawTablePerspective(ctx, pats, state) {
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(6, 132);
@@ -224,7 +388,6 @@
       ctx.fillStyle = pats.wood;
       ctx.fillRect(6, 132, WORLD_SIZE - 12, WORLD_SIZE - 138);
 
-      // Perspective lighting gradient (brighter near table edge, warm depth toward front)
       const grad = ctx.createLinearGradient(0, 132, 0, WORLD_SIZE);
       grad.addColorStop(0, "rgba(65, 32, 10, 0.35)");
       grad.addColorStop(0.12, "rgba(255, 245, 224, 0.18)");
@@ -233,10 +396,10 @@
       ctx.fillRect(6, 132, WORLD_SIZE - 12, WORLD_SIZE - 138);
       ctx.restore();
 
-      // Far table rim bevel + animal's paws resting eagerly on the table edge!
+      const sp = this._getSpeciesPalette(state?.home?.animal?.name);
       ctx.fillStyle = "#78350f";
       ctx.fillRect(6, 130, WORLD_SIZE - 12, 4);
-      ctx.fillStyle = "#d6a87c";
+      ctx.fillStyle = sp.paw;
       ctx.beginPath();
       ctx.ellipse(CX - 34, 136, 13, 8, 0, 0, Math.PI * 2);
       ctx.ellipse(CX + 34, 136, 13, 8, 0, 0, Math.PI * 2);
@@ -279,6 +442,21 @@
       // 3D Extruded Pizza Dough with raised crust side-wall thickness!
       this._draw3DDough(ctx, state, brown, pats);
       this._drawRichMarinara(ctx, state);
+
+      // Gentle pulsing indicator over any last uncovered sauce patch so kids can cover 100%!
+      if (st === STAGES.SAUCE) {
+        const hint = state.getUncoveredSauceHint();
+        if (hint) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(254, 240, 138, 0.9)";
+          ctx.lineWidth = 3;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.arc(hint.x, hint.y, 14 + Math.sin(timeSec * 8) * 3, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
       this._drawRealisticToppings(ctx, state, st === STAGES.PUZZLE);
       this._drawMeltingCheese(ctx, state, melt);
 
@@ -369,35 +547,79 @@
       ctx.arc(CX, CY, 112, 0, Math.PI * 2);
       ctx.fill();
 
-      const r = 54 + (state.mixProgress / 100) * 40;
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(CX, CY, r, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.fillStyle = pats.doughRaw;
-      ctx.fillRect(CX - r, CY - r, r * 2, r * 2);
-      ctx.restore();
+      if (state.stage === STAGES.DOUGH_INGREDIENTS) {
+        // Visibly render each added raw ingredient inside the 3D bowl!
+        if (state.addedDoughItems.has("flour")) {
+          ctx.fillStyle = "#fffdf7";
+          ctx.beginPath();
+          ctx.arc(CX, CY + 6, 78, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (state.addedDoughItems.has("milk")) {
+          ctx.fillStyle = "rgba(241, 245, 249, 0.92)";
+          ctx.beginPath();
+          ctx.arc(CX - 18, CY + 12, 46, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (state.addedDoughItems.has("egg")) {
+          ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+          ctx.beginPath();
+          ctx.ellipse(CX + 22, CY - 4, 28, 22, 0.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#f59e0b";
+          ctx.beginPath();
+          ctx.arc(CX + 22, CY - 4, 13, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#fef08a";
+          ctx.beginPath();
+          ctx.arc(CX + 18, CY - 8, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (state.addedDoughItems.has("oil")) {
+          ctx.strokeStyle = "#eab308";
+          ctx.lineWidth = 7;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.arc(CX, CY + 4, 52, 0.3, 2.4);
+          ctx.stroke();
+        }
+        if (state.addedDoughItems.has("salt")) {
+          ctx.fillStyle = "#ffffff";
+          for (let i = 0; i < 14; i++) {
+            ctx.fillRect(CX - 40 + (i * 19) % 80, CY - 30 + (i * 23) % 60, 4, 4);
+          }
+        }
+      } else {
+        const r = 54 + (state.mixProgress / 100) * 40;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(CX, CY, r, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.fillStyle = pats.doughRaw;
+        ctx.fillRect(CX - r, CY - r, r * 2, r * 2);
+        ctx.restore();
 
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.78)";
-      ctx.lineWidth = 6;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.arc(CX, CY, r * 0.55, state.mixAngle, state.mixAngle + 2.3);
-      ctx.stroke();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.78)";
+        ctx.lineWidth = 6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.arc(CX, CY, r * 0.55, state.mixAngle, state.mixAngle + 2.3);
+        ctx.stroke();
 
-      const sx = CX + Math.cos(state.mixAngle) * 50;
-      const sy = CY + Math.sin(state.mixAngle) * 50;
-      ctx.save();
-      ctx.translate(sx, sy);
-      ctx.rotate(state.mixAngle + 0.6);
-      ctx.fillStyle = "#b0743f";
-      ctx.beginPath();
-      ctx.roundRect(-8, -10, 84, 14, 7);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.ellipse(-6, -3, 19, 13, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+        const sx = CX + Math.cos(state.mixAngle) * 50;
+        const sy = CY + Math.sin(state.mixAngle) * 50;
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(state.mixAngle + 0.6);
+        ctx.fillStyle = "#b0743f";
+        ctx.beginPath();
+        ctx.roundRect(-8, -10, 84, 14, 7);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(-6, -3, 19, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
 
       ctx.restore();
     }
